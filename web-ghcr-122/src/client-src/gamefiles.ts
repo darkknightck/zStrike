@@ -15,13 +15,31 @@ const store = createStore('cs16-cache', 'packs');
 type Meta = { version: string; size: number; chunks: number };
 export type Progress = (loaded: number, total: number, fromCache: boolean) => void;
 
-async function readCache(url: string, version: string): Promise<ArrayBuffer | null> {
+// Kho khoá-giá trị: kho riêng của trang (IndexedDB theo origin = theo cổng phòng) hoặc kho chung
+// qua sảnh (bridge.ts, mọi phòng dùng chung).
+type KV = {
+  get<T>(key: string): Promise<T | undefined>;
+  set(key: string, value: ArrayBuffer | Meta, transfer?: Transferable[]): Promise<void>;
+  del(key: string): Promise<void>;
+};
+const local: KV = {
+  get: (k) => get(k, store),
+  set: (k, v) => set(k, v, store),
+  del: (k) => del(k, store),
+};
+let shared: KV | null = null;
+/** Dùng kho chung của sảnh cho gói game (gọi trước loadPack). */
+export function useSharedCache(kv: KV | null) {
+  shared = kv;
+}
+
+async function readCache(kv: KV, url: string, version: string): Promise<ArrayBuffer | null> {
   try {
-    const meta = await get<Meta>(`${url}:meta`, store);
+    const meta = await kv.get<Meta>(`${url}:meta`);
     if (!meta || meta.version !== version) return null;
     const out = new Uint8Array(meta.size);
     for (let i = 0; i < meta.chunks; i++) {
-      const part = await get<ArrayBuffer>(`${url}:${i}`, store);
+      const part = await kv.get<ArrayBuffer>(`${url}:${i}`);
       if (!part) return null;
       out.set(new Uint8Array(part), i * CHUNK);
     }
@@ -31,18 +49,32 @@ async function readCache(url: string, version: string): Promise<ArrayBuffer | nu
   }
 }
 
-async function writeCache(url: string, version: string, data: Uint8Array) {
+async function writeCache(kv: KV, url: string, version: string, data: Uint8Array) {
   try {
-    const old = await get<Meta>(`${url}:meta`, store);
-    await del(`${url}:meta`, store); // xoá meta trước: lỡ dừng giữa chừng thì cache coi như không có
-    if (old) for (let i = 0; i < old.chunks; i++) await del(`${url}:${i}`, store);
+    const old = await kv.get<Meta>(`${url}:meta`);
+    await kv.del(`${url}:meta`); // xoá meta trước: lỡ dừng giữa chừng thì cache coi như không có
+    if (old) for (let i = 0; i < old.chunks; i++) await kv.del(`${url}:${i}`);
     const chunks = Math.ceil(data.byteLength / CHUNK);
     for (let i = 0; i < chunks; i++) {
-      await set(`${url}:${i}`, data.slice(i * CHUNK, (i + 1) * CHUNK).buffer, store);
+      const part = data.slice(i * CHUNK, (i + 1) * CHUNK).buffer;
+      await kv.set(`${url}:${i}`, part, [part]);
     }
-    await set(`${url}:meta`, { version, size: data.byteLength, chunks } satisfies Meta, store);
+    await kv.set(`${url}:meta`, { version, size: data.byteLength, chunks } satisfies Meta);
+    return true;
   } catch (e) {
     console.warn(`cache skipped for ${url}:`, e);
+    return false;
+  }
+}
+
+async function dropCache(kv: KV, url: string) {
+  try {
+    const old = await kv.get<Meta>(`${url}:meta`);
+    if (!old) return;
+    await kv.del(`${url}:meta`);
+    for (let i = 0; i < old.chunks; i++) await kv.del(`${url}:${i}`);
+  } catch {
+    /* bỏ qua */
   }
 }
 
@@ -64,20 +96,32 @@ async function download(url: string, onProgress: Progress): Promise<Uint8Array> 
 }
 
 // Tải 1 gói, ưu tiên bản đã lưu nếu phiên bản (kích thước + ngày sửa) còn khớp với server.
+// Thứ tự: kho chung của sảnh -> kho riêng của trang (bản lưu từ trước khi có kho chung, chuyển sang
+// kho chung rồi xoá) -> tải từ server.
 export async function loadPack(url: string, onProgress: Progress) {
   const head = await fetch(url, { method: 'HEAD', cache: 'no-store' });
   if (!head.ok) throw new Error(`${url}: HTTP ${head.status}`);
   const size = Number(head.headers.get('content-length')) || 0;
   const version = `${size}-${head.headers.get('last-modified') ?? ''}`;
 
-  const cached = await readCache(url, version);
-  if (cached) {
+  const fromShared = shared ? await readCache(shared, url, version) : null;
+  if (fromShared) {
     onProgress(size, size, true);
-    return loadAsync(cached);
+    void dropCache(local, url);
+    return loadAsync(fromShared);
+  }
+  const fromLocal = await readCache(local, url, version);
+  if (fromLocal) {
+    onProgress(size, size, true);
+    if (shared) {
+      const kv = shared;
+      void writeCache(kv, url, version, new Uint8Array(fromLocal)).then((ok) => ok && dropCache(local, url));
+    }
+    return loadAsync(fromLocal);
   }
   const data = await download(url, onProgress);
   // Không chờ ghi cache để vào game ngay.
-  void writeCache(url, version, data);
+  void writeCache(shared ?? local, url, version, data);
   return loadAsync(data.buffer as ArrayBuffer);
 }
 

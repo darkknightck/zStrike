@@ -1,0 +1,16 @@
+# Image zstrike chỉ cần các file dưới đây (xem Dockerfile). Bỏ hết phần còn lại.
+*
+!server/
+!cstrike/server.cfg
+!custom-maps/cs_mansion.bsp
+!custom/cstrike/models/player/
+!custom/yapb/
+!scoreboard/score.py
+!web-ghcr-122/index.html
+!web-ghcr-122/bg.jpg
+!web-ghcr-122/assets/
+!web-ghcr-122/ui/
+!web-ghcr/gamefiles-lite.zip
+!web-ghcr/hd-pack.zip
+!web-ghcr/custom-pack.zip
+!lobby/maps/

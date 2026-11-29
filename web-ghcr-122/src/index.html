@@ -20,11 +20,12 @@
           <img src="/apple-touch-icon.png" alt="" width="44" height="44" />
           <div>
             <h1 id="title">Counter-Strike <span>1.6</span></h1>
-            <p class="tagline">Chơi ngay trên trình duyệt · mạng LAN</p>
+            <p class="room-line" id="room-line" hidden></p>
           </div>
         </header>
 
-        <form id="join-form" class="join" autocomplete="off">
+        <!-- Chỉ hiện khi mở thẳng link phòng (không qua sảnh): vào từ sảnh thì tự vào game -->
+        <form id="join-form" class="join" autocomplete="off" hidden>
           <label for="player-name-input">Tên người chơi</label>
           <div class="row">
             <input
@@ -47,24 +48,23 @@
           </div>
         </div>
 
-        <label class="toggle">
-          <input id="hd-toggle" type="checkbox" />
-          <span class="switch" aria-hidden="true"></span>
-          <span class="toggle-text">
-            <strong>Đồ hoạ HD</strong>
-            <small>Súng HD, bầu trời HD, chi tiết tường/sàn · tải thêm ~85 MB, máy yếu nên tắt</small>
-          </span>
-        </label>
 
         <footer class="hints">
-          <span><kbd>Esc</kbd> menu</span>
-          <span><kbd>`</kbd> console</span>
           <span><kbd>B</kbd> mua súng</span>
-          <span><kbd>Tab</kbd> bảng điểm</span>
+          <span><kbd>M</kbd> menu</span>
+          <span><kbd>C</kbd> ngồi</span>
+          <span><kbd>Z</kbd><kbd>X</kbd><kbd>V</kbd> radio</span>
         </footer>
       </section>
     </main>
     <canvas id="canvas"></canvas>
+    <script>
+      // Trang tự tải lại đúng lúc server đang khởi động lại thì file JS có thể tải hỏng và trang
+      // đứng ở "Đang khởi động…". Chưa khởi động được sau 20 giây thì tải lại.
+      setTimeout(function () {
+        if (!window.__xash) location.reload();
+      }, 20000);
+    </script>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

@@ -10,7 +10,7 @@
   "dependencies": {
     "idb-keyval": "^6.2.2",
     "jszip": "^3.10.1",
-    "xash3d-fwgs": "1.2.2"
+    "xash3d-fwgs": "1.0.0"
   },
   "devDependencies": {
     "@types/node": "^24.1.0",

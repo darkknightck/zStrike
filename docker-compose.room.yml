@@ -1,0 +1,28 @@
+# Một phòng chơi = 1 container từ image zstrike (xem Dockerfile). Sảnh (lobby/lobby.py) tự bật / tắt:
+#   docker compose -p zstrike-room<N> -f docker-compose.room.yml up -d
+# Biến (sảnh đặt): ROOM, WEB_PORT, UDP_PORT, IP, MAP, ROOM_DIR (rooms/<N>), ZSTRIKE_IMAGE.
+# Cổng phòng N: web 27016 + 10*(N-1), UDP 27018 + 10*(N-1). UDP phải trùng số cổng trong và ngoài
+# container, vì server báo IP:PORT này cho trình duyệt kết nối WebRTC.
+# Phát triển trên máy có file nguồn: sảnh gắn thêm docker-compose.room.dev.yml (file nguồn đè lên image).
+services:
+  server:
+    image: ${ZSTRIKE_IMAGE:-ghcr.io/darkknightck/zstrike:latest}
+    container_name: zstrike-room${ROOM:?}-server
+    restart: unless-stopped
+    platform: linux/386
+    command: ["+map", "${MAP:-de_dust2}", "+maxplayers", "16"]
+    labels:
+      zstrike.room: "${ROOM}"
+    environment:
+      IP: ${IP:?}
+      PORT: ${UDP_PORT:?}
+    volumes:
+      # Riêng từng phòng (sảnh tạo): số bot, thông tin phòng, log sự kiện, bảng điểm
+      - "${ROOM_DIR:?}/yapb.cfg:/xashds/cstrike/addons/yapb/conf/yapb.cfg:ro"
+      - "${ROOM_DIR}/room.json:/xashds/public/room.json:ro"
+      - "${ROOM_DIR}/logs:/xashds/cstrike/logs"
+      - "${ROOM_DIR}/live:/xashds/public/live"
+    ports:
+      - "${WEB_PORT:?}:27016"
+      - "${UDP_PORT}:${UDP_PORT}/tcp"
+      - "${UDP_PORT}:${UDP_PORT}/udp"

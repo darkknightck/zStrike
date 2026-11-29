@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Tạo lại các gói dữ liệu không có trong repo (nội dung có bản quyền / quá nặng).
 
-  python3 scripts/build_packs.py game              # web-ghcr/gamefiles-mansion.zip + gamefiles-lite.zip
+  python3 scripts/build_packs.py game              # web-ghcr/gamefiles-lite.zip (gói game rút gọn + cs_mansion)
   python3 scripts/build_packs.py ui                # web-ghcr-122/ui/*.png (ảnh súng / nhân vật cho menu)
   python3 scripts/build_packs.py custom            # custom/cstrike/{titles.txt,resource/...} + web-ghcr/custom-pack.zip
   python3 scripts/build_packs.py hd <pack.7z>      # web-ghcr/hd-pack.zip từ "Ultimate HD Pack by ralex" (tuỳ chọn)
-  python3 scripts/build_packs.py all               # game + ui + custom
+  python3 scripts/build_packs.py lobbymaps         # lobby/maps/*.png (radar map cho trang sảnh)
+  python3 scripts/build_packs.py all               # game + ui + custom + lobbymaps
 
 Cần: Docker (game), macOS `sips` (ui, hd). File đầu ra được ghi đè tại chỗ (giữ inode) để
 container đang mount vẫn thấy bản mới.
@@ -25,7 +26,6 @@ IMAGE = "ghcr.io/balintsoos/cs16-web-server:latest"
 WEB = os.environ.get("PACK_OUT") or os.path.join(ROOT, "web-ghcr")
 UI = os.environ.get("UI_OUT") or os.path.join(ROOT, "web-ghcr-122", "ui")
 CUSTOM = os.path.join(ROOT, "custom")
-FULL = os.path.join(WEB, "gamefiles-mansion.zip")
 LITE = os.path.join(WEB, "gamefiles-lite.zip")
 
 # Bỏ khỏi gói rút gọn: map/video/overview của Half-Life, thư viện native (trình duyệt dùng bản wasm).
@@ -58,36 +58,32 @@ def write_in_place(src, dst):
 
 
 def build_game():
-    """gamefiles.zip trong image + cs_mansion.bsp -> bản đầy đủ (client cũ) và bản rút gọn."""
+    """gamefiles.zip trong image + cs_mansion.bsp -> bản rút gọn (bỏ nội dung Half-Life không dùng)."""
     with tempfile.TemporaryDirectory() as tmp:
         cid = subprocess.check_output(["docker", "create", "--platform", "linux/386", IMAGE], text=True).strip()
         try:
             run("docker", "cp", f"{cid}:/xashds/public/gamefiles.zip", os.path.join(tmp, "base.zip"))
         finally:
             subprocess.run(["docker", "rm", "-f", cid], capture_output=True)
-
-        full_tmp = FULL + ".new"
-        shutil.copyfile(os.path.join(tmp, "base.zip"), full_tmp)
-        with zipfile.ZipFile(full_tmp, "a", zipfile.ZIP_DEFLATED) as z:
+        full = os.path.join(tmp, "base.zip")
+        with zipfile.ZipFile(full, "a", zipfile.ZIP_DEFLATED) as z:
             if "cstrike/maps/cs_mansion.bsp" not in z.namelist():
                 z.write(os.path.join(ROOT, "custom-maps", "cs_mansion.bsp"), "cstrike/maps/cs_mansion.bsp")
-        write_in_place(full_tmp, FULL)
-        print("->", FULL)
 
-    lite_tmp = LITE + ".new"
-    kept = skipped = 0
-    with zipfile.ZipFile(FULL) as zi, zipfile.ZipFile(lite_tmp, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as zo:
-        for info in zi.infolist():
-            if info.is_dir():
-                continue
-            if LITE_EXCLUDE.search(info.filename):
-                skipped += 1
-                continue
-            zo.writestr(zipfile.ZipInfo(info.filename, date_time=info.date_time), zi.read(info),
-                        compress_type=zipfile.ZIP_DEFLATED, compresslevel=6)
-            kept += 1
-    write_in_place(lite_tmp, LITE)
-    print(f"-> {LITE} (giữ {kept} file, bỏ {skipped})")
+        lite_tmp = LITE + ".new"
+        kept = skipped = 0
+        with zipfile.ZipFile(full) as zi, zipfile.ZipFile(lite_tmp, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as zo:
+            for info in zi.infolist():
+                if info.is_dir():
+                    continue
+                if LITE_EXCLUDE.search(info.filename):
+                    skipped += 1
+                    continue
+                zo.writestr(zipfile.ZipInfo(info.filename, date_time=info.date_time), zi.read(info),
+                            compress_type=zipfile.ZIP_DEFLATED, compresslevel=6)
+                kept += 1
+        write_in_place(lite_tmp, LITE)
+        print(f"-> {LITE} (giữ {kept} file, bỏ {skipped})")
 
 
 def build_ui():
@@ -221,6 +217,51 @@ def build_hd(archive):
         print(f"-> {out} ({len(set(picked))} file)")
 
 
+def bmp8_to_png(data: bytes, key=(0, 255, 0)) -> bytes:
+    """BMP 8-bit có bảng màu -> PNG bảng màu, màu `key` (nền xanh lá của radar) thành trong suốt."""
+    import struct
+    import zlib
+
+    off, = struct.unpack_from("<I", data, 10)
+    w, h, _, bpp = struct.unpack_from("<iiHH", data, 18)
+    ncol = struct.unpack_from("<I", data, 46)[0] or 256
+    if bpp != 8:
+        raise ValueError("chỉ hỗ trợ BMP 8-bit")
+    pal_off = 14 + struct.unpack_from("<I", data, 14)[0]
+    pal = [data[pal_off + i * 4: pal_off + i * 4 + 3][::-1] for i in range(ncol)]  # BGRx -> RGB
+    stride = (w + 3) & ~3
+    rows = [data[off + y * stride: off + y * stride + w] for y in range(abs(h))]
+    if h > 0:
+        rows.reverse()  # BMP lưu từ dưới lên
+    trns = bytes(0 if tuple(c) == key else 255 for c in pal)
+    raw = b"".join(b"\0" + r for r in rows)
+
+    def chunk(t, d):
+        return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xFFFFFFFF)
+
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, abs(h), 8, 3, 0, 0, 0))
+            + chunk(b"PLTE", b"".join(pal)) + chunk(b"tRNS", trns)
+            + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
+
+
+def build_lobbymaps():
+    """Radar (cstrike/overviews/*.bmp trong gói game) -> lobby/maps/<map>.png cho trang sảnh."""
+    out = os.path.join(ROOT, "lobby", "maps")
+    os.makedirs(out, exist_ok=True)
+    n = 0
+    with zipfile.ZipFile(LITE) as z:
+        for name in z.namelist():
+            m = re.fullmatch(r"cstrike/overviews/([a-z0-9_]+)\.bmp", name, re.I)
+            if not m:
+                continue
+            dst = os.path.join(out, m.group(1).lower() + ".png")
+            with open(dst, "wb") as f:
+                f.write(bmp8_to_png(z.read(name)))
+            subprocess.run(["sips", "-Z", "512", dst], capture_output=True, check=True)  # thu nhỏ, giữ alpha
+            n += 1
+    print(f"-> {out} ({n} ảnh radar)")
+
+
 def main():
     cmd = sys.argv[1] if len(sys.argv) > 1 else "all"
     if cmd == "game":
@@ -233,10 +274,13 @@ def main():
         if len(sys.argv) < 3:
             sys.exit("Dùng: build_packs.py hd <ultimate_hd_pack.7z>")
         build_hd(sys.argv[2])
+    elif cmd == "lobbymaps":
+        build_lobbymaps()
     elif cmd == "all":
         build_game()
         build_ui()
         build_custom()
+        build_lobbymaps()
     else:
         sys.exit(__doc__)
 

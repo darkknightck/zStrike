@@ -19,6 +19,19 @@ RULES = [
 ]
 
 
+# Thông báo kết thúc hiệp ("zSafety Win!"…) để trống: trang web hiện banner lớn giữa màn hình thay thế
+# (web-ghcr-122/src/client-src/overlay.ts). Âm thanh thông báo vẫn giữ.
+ROUND_END = """Target_Bombed VIP_Escaped VIP_Assassinated Terrorists_Escaped CTs_PreventEscape
+Escaping_Terrorists_Neutralized Bomb_Defused CTs_Win Terrorists_Win Round_Draw All_Hostages_Rescued
+Target_Saved Hostages_Not_Rescued Terrorists_Not_Escaped VIP_Not_Escaped""".split()
+
+
+def blank_round_end(text: str) -> str:
+    for k in ROUND_END:
+        text = re.sub(r'("Cstrike_TitlesTXT_' + k + r'"\s+)"[^"]*"', r'\1" "', text)
+    return text
+
+
 def rename(text: str) -> str:
     for pat, rep in RULES:
         text = re.sub(pat, rep, text)
@@ -43,7 +56,7 @@ def main(english, titles, outdir):
     text = raw.decode("utf-16")
     os.makedirs(os.path.join(outdir, "resource"), exist_ok=True)
     with open(os.path.join(outdir, "resource", "cstrike_english.txt"), "wb") as f:
-        f.write(convert_lines(text).encode("utf-16"))  # giữ UTF-16 có BOM như file gốc
+        f.write(blank_round_end(convert_lines(text)).encode("utf-16"))  # giữ UTF-16 có BOM như file gốc
 
     t = open(titles, encoding="latin-1").read()
     with open(os.path.join(outdir, "titles.txt"), "w", encoding="latin-1", newline="") as f:

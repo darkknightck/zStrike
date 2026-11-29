@@ -1,0 +1,19 @@
+# Phát triển: file nguồn ở máy này đè lên image zstrike, sửa xong không cần build lại image (chỉ cần
+# build client hoặc tạo lại phòng). Sảnh tự dùng file này khi ZSTRIKE_DEV=1 (start.sh bật khi có sẵn
+# file game ở máy: web-ghcr/gamefiles-lite.zip).
+services:
+  server:
+    volumes:
+      - "./server/watchdog.sh:/watchdog.sh:ro"
+      - "./server/entrypoint.sh:/entrypoint.sh:ro"
+      - "./scoreboard/score.py:/app/score.py:ro"
+      - "./cstrike/server.cfg:/xashds/cstrike/server.cfg:ro"
+      - "./custom/cstrike/models/player/leet/leet.mdl:/xashds/cstrike/models/player/leet/leet.mdl:ro"
+      - "./custom/cstrike/models/player/gsg9/gsg9.mdl:/xashds/cstrike/models/player/gsg9/gsg9.mdl:ro"
+      - "./web-ghcr-122/index.html:/xashds/public/index.html:ro"
+      - "./web-ghcr-122/assets:/xashds/public/assets:ro"
+      - "./web-ghcr-122/ui:/xashds/public/ui:ro"
+      - "./web-ghcr/gamefiles-lite.zip:/xashds/public/gamefiles-lite.zip:ro"
+      - "./web-ghcr/hd-pack.zip:/xashds/public/hd-pack.zip:ro"
+      - "./web-ghcr/custom-pack.zip:/xashds/public/custom-pack.zip:ro"
+      - "./lobby/maps:/xashds/public/maps:ro"

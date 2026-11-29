@@ -1,0 +1,1602 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>zStrike · Sảnh</title>
+    <style>
+      :root {
+        --bg-0: #05080c;
+        --bg-1: #0d141d;
+        --panel: rgba(20, 28, 38, 0.88);
+        --panel-2: rgba(26, 35, 47, 0.94);
+        --line: rgba(255, 255, 255, 0.08);
+        --line-2: rgba(255, 255, 255, 0.16);
+        --text: #e9eef4;
+        --muted: #8c99a8;
+        --accent: #f29b1d;
+        --go: #4fbf4f;
+        --go-2: #3a9d3a;
+        --ct: #5b9bd5;
+        --t: #e0a64a;
+        --danger: #e5616a;
+        --cond: 'Bahnschrift SemiCondensed', 'Bahnschrift', 'Roboto Condensed', 'Arial Narrow', 'Helvetica Neue',
+          system-ui, sans-serif;
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+        color: var(--text);
+        color-scheme: dark;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      /* Phần tử ẩn luôn ẩn, kể cả khi có display riêng (nút bot, khung chủ phòng) */
+      [hidden] {
+        display: none !important;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background:
+          repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.012) 0 2px, transparent 2px 9px),
+          radial-gradient(1100px 600px at 75% -10%, rgba(242, 155, 29, 0.1), transparent 60%),
+          radial-gradient(900px 600px at 0% 100%, rgba(91, 155, 213, 0.08), transparent 60%),
+          linear-gradient(180deg, var(--bg-1), var(--bg-0));
+        background-attachment: fixed;
+      }
+      button,
+      input {
+        font: inherit;
+      }
+
+      /* ===== Thanh trên cùng ===== */
+      .topbar {
+        position: sticky;
+        top: 0;
+        z-index: 5;
+        display: flex;
+        align-items: center;
+        gap: 28px;
+        height: 60px;
+        padding: 0 24px;
+        background: linear-gradient(180deg, rgba(8, 12, 17, 0.97), rgba(8, 12, 17, 0.84));
+        border-bottom: 1px solid var(--line);
+        backdrop-filter: blur(10px);
+      }
+      .logo {
+        font-family: var(--cond);
+        font-size: 24px;
+        font-weight: 800;
+        font-style: italic;
+        letter-spacing: 0.02em;
+        text-transform: uppercase;
+        white-space: nowrap;
+      }
+      .logo b {
+        color: var(--accent);
+      }
+      .tabs {
+        display: flex;
+        gap: 4px;
+        height: 100%;
+      }
+      .tab {
+        display: flex;
+        align-items: center;
+        padding: 0 14px;
+        font-family: var(--cond);
+        font-size: 15px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--muted);
+        border-bottom: 3px solid transparent;
+      }
+      .tab.on {
+        color: var(--text);
+        border-bottom-color: var(--accent);
+      }
+      .online {
+        margin-left: auto;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        color: var(--muted);
+        font-size: 13px;
+        white-space: nowrap;
+      }
+      .online i {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--go);
+        box-shadow: 0 0 10px var(--go);
+      }
+      .online b {
+        color: var(--text);
+        font-variant-numeric: tabular-nums;
+      }
+      .me {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 5px 12px 5px 5px;
+        border-radius: 999px;
+        border: 1px solid var(--line);
+        background: rgba(255, 255, 255, 0.04);
+        color: var(--text);
+        cursor: pointer;
+        max-width: 220px;
+      }
+      .me:hover {
+        border-color: var(--line-2);
+      }
+      .avatar {
+        flex: none;
+        display: grid;
+        place-items: center;
+        width: 30px;
+        height: 30px;
+        border-radius: 50%;
+        font-family: var(--cond);
+        font-weight: 800;
+        font-size: 15px;
+        color: #1a1206;
+        background: linear-gradient(135deg, #ffcf7a, var(--accent));
+      }
+      .me span {
+        font-weight: 700;
+        font-size: 14px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      main {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 420px;
+        gap: 24px;
+        width: min(1340px, 100%);
+        margin: 0 auto;
+        padding: 28px 24px 56px;
+      }
+      .section-head {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 12px;
+        margin: 0 0 14px;
+      }
+      h2 {
+        margin: 0;
+        font-family: var(--cond);
+        font-size: 20px;
+        font-weight: 800;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+      }
+      .section-head span {
+        color: var(--muted);
+        font-size: 13px;
+        font-variant-numeric: tabular-nums;
+      }
+
+      /* ===== Thẻ phòng ===== */
+      .rooms {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .room {
+        --c: var(--accent);
+        position: relative;
+        display: grid;
+        grid-template-columns: 260px minmax(0, 1fr) auto;
+        min-height: 146px;
+        overflow: hidden;
+        border-radius: 6px;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+        transition:
+          border-color 0.15s,
+          transform 0.15s;
+      }
+      .room:hover {
+        border-color: var(--line-2);
+        transform: translateY(-1px);
+      }
+      .room.hostage {
+        --c: var(--ct);
+      }
+      .art {
+        position: relative;
+        background: #0a0f15 center / cover no-repeat;
+      }
+      .art::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(90deg, transparent 55%, var(--panel) 100%);
+      }
+      .art::before {
+        content: '';
+        position: absolute;
+        z-index: 1;
+        inset: 0 auto 0 0;
+        width: 3px;
+        background: var(--c);
+      }
+      .info {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 10px;
+        min-width: 0;
+        padding: 16px 20px;
+      }
+      .info .top {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      .mapname {
+        font-family: var(--cond);
+        font-size: 30px;
+        font-weight: 800;
+        line-height: 1;
+        letter-spacing: 0.03em;
+        text-transform: uppercase;
+      }
+      .chip {
+        padding: 3px 8px;
+        border-radius: 3px;
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        background: rgba(255, 255, 255, 0.07);
+        color: var(--muted);
+        white-space: nowrap;
+      }
+      .chip.mode {
+        background: color-mix(in srgb, var(--c) 18%, transparent);
+        color: var(--c);
+      }
+      .chip.wait {
+        background: color-mix(in srgb, var(--accent) 18%, transparent);
+        color: var(--accent);
+      }
+      .slots {
+        display: flex;
+        gap: 3px;
+      }
+      .slots i {
+        flex: 1;
+        max-width: 22px;
+        height: 8px;
+        border-radius: 2px;
+        background: rgba(255, 255, 255, 0.07);
+      }
+      .slots i.h {
+        background: var(--accent);
+        box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 50%, transparent);
+      }
+      .slots i.b {
+        background: #56636f;
+      }
+      .meta {
+        display: flex;
+        gap: 18px;
+        flex-wrap: wrap;
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .meta b {
+        color: var(--text);
+        font-variant-numeric: tabular-nums;
+      }
+      .score b.ct {
+        color: var(--ct);
+      }
+      .score b.t {
+        color: var(--t);
+      }
+      .who {
+        color: var(--muted);
+        font-size: 12px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .actions {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 8px;
+        padding: 16px 18px 16px 0;
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        min-width: 120px;
+        padding: 12px 20px;
+        border: 0;
+        border-radius: 4px;
+        font-family: var(--cond);
+        font-size: 18px;
+        font-weight: 800;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        text-decoration: none;
+        cursor: pointer;
+        color: #fff;
+        background: linear-gradient(180deg, var(--go), var(--go-2));
+        box-shadow:
+          inset 0 1px 0 rgba(255, 255, 255, 0.25),
+          0 6px 16px rgba(79, 191, 79, 0.25);
+        transition:
+          filter 0.12s,
+          transform 0.08s;
+      }
+      .btn:hover {
+        filter: brightness(1.08);
+      }
+      .btn:active {
+        transform: translateY(1px);
+      }
+      .btn.ghost {
+        background: rgba(255, 255, 255, 0.06);
+        box-shadow: none;
+        border: 1px solid var(--line);
+        color: var(--text);
+      }
+      .btn.small {
+        min-width: 0;
+        padding: 6px 10px;
+        font-size: 12px;
+        background: transparent;
+        box-shadow: none;
+        color: var(--muted);
+        border: 1px solid var(--line);
+      }
+      .btn.small:hover {
+        color: var(--danger);
+        border-color: color-mix(in srgb, var(--danger) 50%, transparent);
+      }
+      .btn[aria-disabled='true'],
+      .btn:disabled {
+        opacity: 0.45;
+        pointer-events: none;
+        filter: grayscale(0.6);
+      }
+      .empty {
+        padding: 40px 20px;
+        text-align: center;
+        color: var(--muted);
+        border: 1px dashed var(--line-2);
+        border-radius: 6px;
+      }
+
+      /* ===== Chọn map ===== */
+      .maps {
+        position: sticky;
+        top: 84px;
+        align-self: start;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        padding: 18px;
+        border-radius: 6px;
+        background: var(--panel-2);
+        border: 1px solid var(--line);
+        box-shadow: 0 16px 40px rgba(0, 0, 0, 0.4);
+      }
+      .maps p {
+        margin: -6px 0 0;
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .filters {
+        display: flex;
+        gap: 6px;
+      }
+      .filters button {
+        flex: 1;
+        padding: 7px 6px;
+        border-radius: 3px;
+        border: 1px solid var(--line);
+        background: transparent;
+        color: var(--muted);
+        font-family: var(--cond);
+        font-size: 13px;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        cursor: pointer;
+      }
+      .filters button.on {
+        color: var(--text);
+        border-color: var(--accent);
+        background: color-mix(in srgb, var(--accent) 14%, transparent);
+      }
+      .tiles {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-auto-rows: max-content;
+        align-content: start;
+        gap: 10px;
+        max-height: calc(100vh - 250px);
+        min-height: 300px;
+        overflow-y: auto;
+        padding-right: 4px;
+      }
+      .tile {
+        --c: var(--accent);
+        position: relative;
+        display: block;
+        width: 100%;
+        height: 0;
+        padding: 0 0 56.25%; /* 16:9 bằng padding: mọi trình duyệt tính đúng, không chồng hàng */
+        overflow: hidden;
+        border-radius: 4px;
+        border: 1px solid var(--line);
+        background: #0a0f15 center / cover no-repeat;
+        cursor: pointer;
+        text-align: left;
+        transition:
+          filter 0.15s,
+          border-color 0.15s;
+      }
+      .tile.hostage {
+        --c: var(--ct);
+      }
+      .tile::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(0deg, rgba(0, 0, 0, 0.85), transparent 55%);
+      }
+      .tile span {
+        position: absolute;
+        z-index: 1;
+        left: 10px;
+        bottom: 7px;
+        font-family: var(--cond);
+        font-size: 17px;
+        font-weight: 800;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: #fff;
+      }
+      .tile small {
+        position: absolute;
+        z-index: 1;
+        right: 8px;
+        top: 7px;
+        padding: 2px 6px;
+        border-radius: 3px;
+        font-size: 10px;
+        font-weight: 800;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: #fff;
+        background: color-mix(in srgb, var(--c) 70%, black);
+      }
+      /* Không phóng to khi rê chuột (tràn sang ô bên cạnh): làm sáng ảnh + viền màu */
+      .tile:hover,
+      .tile:focus-visible {
+        border-color: var(--c);
+        filter: brightness(1.12);
+        outline: none;
+      }
+
+      /* ===== Hộp thoại (chi tiết map, hồ sơ) ===== */
+      dialog {
+        width: min(860px, calc(100% - 32px));
+        max-height: calc(100vh - 32px);
+        padding: 0;
+        border: 1px solid var(--line-2);
+        border-radius: 8px;
+        background: #111923;
+        color: var(--text);
+        box-shadow: 0 30px 80px rgba(0, 0, 0, 0.7);
+        overflow: auto;
+      }
+      dialog::backdrop {
+        background: rgba(3, 6, 10, 0.75);
+        backdrop-filter: blur(4px);
+      }
+      .hero {
+        --c: var(--accent);
+        position: relative;
+        aspect-ratio: 21 / 8;
+        background: #0a0f15 center / cover no-repeat;
+      }
+      .hero.hostage {
+        --c: var(--ct);
+      }
+      .hero::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(0deg, #111923 0%, rgba(17, 25, 35, 0.2) 55%, transparent 100%);
+      }
+      .hero .title {
+        position: absolute;
+        z-index: 1;
+        left: 24px;
+        bottom: 16px;
+      }
+      .hero h3 {
+        margin: 6px 0 0;
+        font-family: var(--cond);
+        font-size: clamp(34px, 6vw, 54px);
+        font-weight: 800;
+        line-height: 1;
+        letter-spacing: 0.03em;
+        text-transform: uppercase;
+        text-shadow: 0 4px 20px rgba(0, 0, 0, 0.6);
+      }
+      .x {
+        position: absolute;
+        z-index: 2;
+        top: 12px;
+        right: 12px;
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        border: 1px solid var(--line-2);
+        background: rgba(0, 0, 0, 0.5);
+        color: #fff;
+        font-size: 18px;
+        cursor: pointer;
+      }
+      .detail {
+        display: grid;
+        grid-template-columns: 260px minmax(0, 1fr);
+        gap: 24px;
+        padding: 20px 24px 24px;
+      }
+      .radar {
+        aspect-ratio: 4 / 3;
+        border-radius: 6px;
+        border: 1px solid var(--line);
+        background:
+          radial-gradient(circle, color-mix(in srgb, var(--accent) 12%, transparent), transparent 70%),
+          #0a0f15;
+        display: grid;
+        place-items: center;
+        overflow: hidden;
+      }
+      .radar img {
+        width: 92%;
+        height: 92%;
+        object-fit: contain;
+        filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.6));
+      }
+      .radar .none,
+      .label {
+        color: var(--muted);
+        font-size: 12px;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+      .desc {
+        margin: 0 0 16px;
+        color: #c3ccd6;
+        line-height: 1.55;
+      }
+      .mini-rooms {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        margin: 8px 0 18px;
+      }
+      .mini {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 10px 12px;
+        border-radius: 4px;
+        border: 1px solid var(--line);
+        background: rgba(255, 255, 255, 0.03);
+        font-size: 14px;
+      }
+      .mini b {
+        font-variant-numeric: tabular-nums;
+      }
+      .mini .btn {
+        min-width: 0;
+        padding: 6px 14px;
+        font-size: 14px;
+      }
+      .controls {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 16px;
+        flex-wrap: wrap;
+      }
+      .stepper {
+        display: flex;
+        align-items: center;
+        margin-top: 6px;
+        border: 1px solid var(--line);
+        border-radius: 4px;
+        overflow: hidden;
+      }
+      .stepper button {
+        width: 36px;
+        height: 36px;
+        border: 0;
+        background: rgba(255, 255, 255, 0.05);
+        color: var(--text);
+        font-size: 18px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      .stepper output {
+        width: 56px;
+        text-align: center;
+        font-family: var(--cond);
+        font-size: 17px;
+        font-weight: 800;
+        font-variant-numeric: tabular-nums;
+      }
+      .play-row {
+        display: flex;
+        gap: 10px;
+        flex: 1;
+        justify-content: flex-end;
+      }
+      .play-row .btn {
+        padding: 14px 24px;
+        font-size: 22px;
+      }
+      .status {
+        min-height: 20px;
+        margin-top: 12px;
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .status.err {
+        color: var(--danger);
+      }
+
+      #profile {
+        width: min(440px, calc(100% - 32px));
+      }
+      .prof {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        padding: 28px;
+      }
+      .prof h3 {
+        margin: 0;
+        font-family: var(--cond);
+        font-size: 28px;
+        font-weight: 800;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+      }
+      .prof p {
+        margin: 0;
+        color: var(--muted);
+        font-size: 14px;
+        line-height: 1.5;
+      }
+      .prof input {
+        width: 100%;
+        padding: 14px 16px;
+        border-radius: 4px;
+        border: 1px solid var(--line-2);
+        background: #0a0f15;
+        color: var(--text);
+        font-size: 18px;
+        font-weight: 700;
+      }
+      .prof input:focus {
+        outline: 2px solid var(--accent);
+        outline-offset: 1px;
+      }
+      .prof .btn {
+        width: 100%;
+        padding: 14px;
+        font-size: 20px;
+      }
+      .spin {
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        border: 2px solid currentColor;
+        border-right-color: transparent;
+        animation: spin 0.8s linear infinite;
+        display: inline-block;
+      }
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+
+      @media (max-width: 1020px) {
+        main {
+          grid-template-columns: 1fr;
+        }
+        .maps {
+          position: static;
+        }
+        .tiles {
+          max-height: none;
+          grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+        }
+      }
+      @media (max-width: 640px) {
+        .topbar {
+          gap: 12px;
+          padding: 0 16px;
+        }
+        .tabs,
+        .online {
+          display: none;
+        }
+        .me {
+          margin-left: auto;
+        }
+        main {
+          padding: 20px 16px 48px;
+        }
+        .room {
+          grid-template-columns: 1fr;
+        }
+        .art {
+          aspect-ratio: 16 / 7;
+        }
+        .art::after {
+          background: linear-gradient(0deg, var(--panel), transparent 60%);
+        }
+        .actions {
+          flex-direction: row;
+          padding: 0 16px 16px;
+        }
+        .actions .btn:not(.small) {
+          flex: 1;
+        }
+        .detail {
+          grid-template-columns: 1fr;
+        }
+        .play-row .btn {
+          flex: 1;
+        }
+      }
+      /* ===== Phòng chờ ===== */
+      #room {
+        width: min(980px, calc(100% - 32px));
+      }
+      #room .hero {
+        aspect-ratio: auto;
+        height: 170px;
+      }
+      .hero .sub {
+        margin-top: 6px;
+        color: var(--muted);
+        font-size: 14px;
+        text-shadow: 0 2px 10px rgba(0, 0, 0, 0.8);
+      }
+      .hero .sub b {
+        color: var(--text);
+      }
+      .chip.play {
+        border-color: var(--go);
+        color: var(--go);
+      }
+      .rv {
+        display: grid;
+        gap: 18px;
+        padding: 18px 24px 24px;
+      }
+      .teams {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 14px;
+      }
+      .team {
+        --c: var(--ct);
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        min-height: 220px;
+        padding: 14px;
+        border: 1px solid var(--line);
+        border-top: 3px solid var(--c);
+        border-radius: 6px;
+        background: linear-gradient(180deg, color-mix(in srgb, var(--c) 10%, transparent), transparent 70%), var(--panel);
+      }
+      .team.t {
+        --c: var(--t);
+      }
+      .team.mine {
+        border-color: var(--c);
+      }
+      .team h4 {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        margin: 0;
+        font-family: var(--cond);
+        font-size: 22px;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: var(--c);
+      }
+      .team h4 small {
+        font-family: inherit;
+        font-size: 13px;
+        color: var(--muted);
+        letter-spacing: 0;
+        text-transform: none;
+      }
+      .people {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        flex: 1;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      .people li {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 7px 10px;
+        border-radius: 4px;
+        background: rgba(255, 255, 255, 0.04);
+        font-size: 14px;
+      }
+      .people li.you {
+        background: color-mix(in srgb, var(--c, var(--accent)) 18%, transparent);
+        font-weight: 700;
+      }
+      .people li .tag {
+        margin-left: auto;
+        font-size: 11px;
+        color: var(--go);
+      }
+      .people li.bot {
+        color: var(--muted);
+      }
+      .people li.bot b {
+        padding: 1px 5px;
+        border-radius: 3px;
+        background: rgba(255, 255, 255, 0.1);
+        color: var(--text);
+        font-size: 10px;
+        letter-spacing: 0.06em;
+      }
+      .bot-row {
+        display: flex;
+        gap: 8px;
+      }
+      .bot-row .btn {
+        flex: 1;
+      }
+      .people li.empty {
+        color: var(--muted);
+        background: none;
+        font-style: italic;
+      }
+      .unassigned {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .unassigned .people {
+        flex-direction: row;
+        flex-wrap: wrap;
+        flex: 0 1 auto;
+      }
+      .owner-panel {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        gap: 16px;
+        padding: 14px;
+        border: 1px dashed var(--line-2);
+        border-radius: 6px;
+      }
+      .owner-panel select {
+        min-width: 200px;
+        padding: 9px 10px;
+        border-radius: 4px;
+        border: 1px solid var(--line-2);
+        background: #0b1118;
+        color: var(--text);
+        font: inherit;
+      }
+      .rv-foot {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .hd {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        cursor: pointer;
+        max-width: 360px;
+      }
+      .hd input {
+        width: 18px;
+        height: 18px;
+        accent-color: var(--accent);
+        flex: none;
+      }
+      .hd span {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        font-size: 14px;
+      }
+      .hd small {
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .rv-foot .status {
+        flex: 1;
+      }
+      .rv-foot .btn.big {
+        min-width: 220px;
+        padding-top: 14px;
+        padding-bottom: 14px;
+        font-size: 17px;
+      }
+      @media (max-width: 720px) {
+        .teams {
+          grid-template-columns: 1fr;
+        }
+        .team {
+          min-height: 0;
+        }
+        .rv {
+          padding: 16px;
+        }
+        .rv-foot .btn.big {
+          width: 100%;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .spin {
+          animation: none;
+        }
+        .room,
+        .room:hover,
+        .tile,
+        .tile:hover {
+          transition: none;
+          transform: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="logo">z<b>Strike</b></div>
+      <div class="online"><i aria-hidden="true"></i><b id="online">0</b> người đang chơi</div>
+      <button class="me" id="me" type="button" title="Đổi tên" hidden>
+        <span class="avatar" id="me-avatar">?</span><span id="me-name"></span>
+      </button>
+    </header>
+
+    <main>
+      <section aria-labelledby="rooms-title">
+        <div class="section-head">
+          <h2 id="rooms-title">Các phòng</h2>
+          <span id="count"></span>
+        </div>
+        <div class="rooms" id="rooms"></div>
+      </section>
+
+      <aside class="maps" aria-labelledby="maps-title">
+        <h2 id="maps-title">Chọn map</h2>
+        <p>Bấm vào map để xem chi tiết và tạo phòng. Game chỉ mở khi chủ phòng bấm Bắt đầu.</p>
+        <div class="filters" role="group" aria-label="Chế độ">
+          <button type="button" class="on" data-filter="all">Tất cả</button>
+          <button type="button" data-filter="de">Gỡ bom</button>
+          <button type="button" data-filter="cs">Con tin</button>
+        </div>
+        <div class="tiles" id="tiles"></div>
+      </aside>
+    </main>
+
+    <!-- Chi tiết map -->
+    <dialog id="detail" aria-labelledby="d-name">
+      <div class="hero" id="d-hero">
+        <button class="x" type="button" data-close aria-label="Đóng">✕</button>
+        <div class="title">
+          <span class="chip mode" id="d-mode"></span>
+          <h3 id="d-name"></h3>
+        </div>
+      </div>
+      <div class="detail">
+        <div>
+          <div class="radar" id="d-radar"></div>
+        </div>
+        <div>
+          <p class="desc" id="d-desc"></p>
+          <div class="controls">
+            <div class="play-row">
+              <button class="btn" type="button" id="d-new">Tạo phòng</button>
+            </div>
+          </div>
+          <div class="status" id="d-status" aria-live="polite"></div>
+        </div>
+      </div>
+    </dialog>
+
+    <!-- Phòng chờ: chia đội, chủ phòng chọn map / bot rồi bắt đầu -->
+    <dialog id="room" aria-labelledby="r-title">
+      <div class="hero" id="r-hero">
+        <button class="x" type="button" data-close aria-label="Rời phòng">✕</button>
+        <div class="title">
+          <span class="chip" id="r-state"></span>
+          <h3 id="r-title"></h3>
+          <div class="sub" id="r-sub"></div>
+        </div>
+      </div>
+      <div class="rv">
+        <div class="teams">
+          <section class="team ct" id="r-ct">
+            <h4>zSafety <small id="r-ct-n"></small></h4>
+            <ul class="people" id="r-ct-list"></ul>
+            <div class="bot-row" data-owner hidden>
+              <button class="btn small" type="button" data-bot="CT" data-delta="1">+ Thêm bot</button>
+              <button class="btn small" type="button" data-bot="CT" data-delta="-1">− Bớt bot</button>
+            </div>
+            <button class="btn ghost" type="button" data-team="CT">Sang zSafety</button>
+          </section>
+          <section class="team t" id="r-t">
+            <h4>Scambodia <small id="r-t-n"></small></h4>
+            <ul class="people" id="r-t-list"></ul>
+            <div class="bot-row" data-owner hidden>
+              <button class="btn small" type="button" data-bot="T" data-delta="1">+ Thêm bot</button>
+              <button class="btn small" type="button" data-bot="T" data-delta="-1">− Bớt bot</button>
+            </div>
+            <button class="btn ghost" type="button" data-team="T">Sang Scambodia</button>
+          </section>
+        </div>
+        <div class="unassigned" id="r-none"></div>
+        <div class="owner-panel" id="r-owner" hidden>
+          <div>
+            <div class="label">Map</div>
+            <select id="r-map" aria-label="Chọn map"></select>
+          </div>
+          <button class="btn small" type="button" id="r-stop">Xoá phòng</button>
+        </div>
+        <div class="rv-foot">
+          <label class="hd">
+            <input type="checkbox" id="r-hd" />
+            <span><b>Đồ hoạ HD</b><small>Súng, bầu trời, chi tiết tường/sàn đẹp hơn · tải thêm ~85 MB</small></span>
+          </label>
+          <div class="status" id="r-status" aria-live="polite"></div>
+          <button class="btn big" type="button" id="r-go">Vào trận</button>
+        </div>
+      </div>
+    </dialog>
+
+    <!-- Hồ sơ người chơi -->
+    <dialog id="profile" aria-labelledby="p-title">
+      <form class="prof" id="p-form" method="dialog">
+        <h3 id="p-title">Tạo nhân vật</h3>
+        <p id="p-sub">Đặt tên hiển thị trong game. Lần sau vào sảnh, chọn map là chơi luôn.</p>
+        <input id="p-name" maxlength="20" autocomplete="nickname" placeholder="Tên của bạn" required />
+        <div class="status err" id="p-err"></div>
+        <button class="btn" type="submit" id="p-go">Vào sảnh</button>
+      </form>
+    </dialog>
+
+    <script>
+      const NAMES = {
+        de_dust2: 'Dust II', de_dust: 'Dust', de_inferno: 'Inferno', de_nuke: 'Nuke', de_train: 'Train',
+        de_aztec: 'Aztec', de_cbble: 'Cobblestone', de_prodigy: 'Prodigy', de_vertigo: 'Vertigo',
+        de_chateau: 'Chateau', de_piranesi: 'Piranesi', de_storm: 'Storm', de_survivor: 'Survivor',
+        de_torn: 'Torn', de_airstrip: 'Airstrip', cs_mansion: 'Mansion', cs_office: 'Office', cs_italy: 'Italy',
+        cs_assault: 'Assault', cs_militia: 'Militia', cs_havana: 'Havana', cs_estate: 'Estate',
+        cs_backalley: 'Back Alley', cs_siege: 'Siege', cs_747: '747', as_oilrig: 'Oilrig',
+      };
+      const DESC = {
+        de_dust2: 'Thị trấn sa mạc với hai điểm đặt bom A và B nối bằng đường giữa. Map kinh điển, cân bằng, hợp mọi trình độ.',
+        de_dust: 'Đường hầm và cầu đá giữa hẻm núi sa mạc. Nhiều góc hẹp, đánh cận chiến căng thẳng.',
+        de_inferno: 'Ngôi làng Ý với hẻm nhỏ, ban công và quảng trường. Rất hợp lựu đạn khói và đánh phối hợp.',
+        de_nuke: 'Nhà máy điện hạt nhân, hai điểm bom xếp tầng trên dưới. Cần nghe tiếng chân và xoay vòng nhanh.',
+        de_train: 'Bãi tàu hoả đầy toa hàng che chắn. Bắn xa dọc đường ray, cận chiến giữa các toa.',
+        de_aztec: 'Tàn tích đền cổ giữa rừng mưa, có cầu treo và sông. Tầm nhìn xa, hợp súng ngắm.',
+        de_cbble: 'Lâu đài đá thời trung cổ với sân rộng và lối hẹp. Phe phòng thủ dễ giữ vị trí.',
+        de_prodigy: 'Căn cứ nghiên cứu ngầm, hành lang bê tông dài và cửa chống nổ. Đánh trong không gian kín.',
+        de_vertigo: 'Đỉnh toà nhà chọc trời đang xây, giàn giáo và cần cẩu. Bước hụt là rơi.',
+        de_chateau: 'Lâu đài Pháp với vườn cắt tỉa và nhiều phòng nhỏ. Bố cục phức tạp, nhiều lối đánh úp.',
+        de_piranesi: 'Thành phố đá cổ với vòm cung và cầu thang lớn. Nhiều tầng cao, tầm bắn đa dạng.',
+        de_storm: 'Thị trấn cảng bỏ hoang trong cơn bão. Mặt đất ướt, góc tối, tầm nhìn hạn chế.',
+        de_survivor: 'Trạm nghiên cứu Bắc cực phủ tuyết. Đánh giữa các nhà tiền chế và vách băng.',
+        de_torn: 'Khu chợ đổ nát lúc hoàng hôn. Nhiều đống đổ nát để núp, giao tranh giằng co.',
+        de_airstrip: 'Sân bay quân sự giữa sa mạc, nhà chứa máy bay và đường băng rộng. Hợp đánh tầm xa.',
+        cs_mansion: 'Biệt thự trên đồi về đêm với hồ bơi. Giải cứu con tin bên trong căn nhà nhiều phòng.',
+        cs_office: 'Toà văn phòng giữa trời tuyết. Hành lang hẹp, phòng họp và kính vỡ: giải cứu con tin.',
+        cs_italy: 'Quảng trường chợ kiểu Ý, phố nhỏ và nhà nhiều tầng. Giải cứu con tin trong nhà dân.',
+        cs_assault: 'Khu kho hàng công nghiệp về đêm. Đột kích qua mái nhà, ống thông gió và cửa kho.',
+        cs_militia: 'Trang trại hẻo lánh trong rừng thông. Đánh vào căn nhà của nhóm vũ trang để cứu con tin.',
+        cs_havana: 'Phố thuộc địa nhiều màu sắc với xe cổ. Giải cứu con tin qua các ngõ hẹp.',
+        cs_estate: 'Dinh thự đồng quê rộng lớn, vườn và lối vào dài. Giải cứu con tin trong căn biệt thự.',
+        cs_backalley: 'Hẻm sau phố lớn về đêm, cầu thang thoát hiểm và đèn neon. Đánh cận chiến.',
+        cs_siege: 'Căn cứ quân sự trên đồi, boongke và ăng-ten radar. Giải cứu con tin trong khu canh gác.',
+        cs_747: 'Máy bay chở khách đỗ trên đường băng. Giải cứu con tin trong khoang hẹp.',
+        as_oilrig: 'Giàn khoan giữa biển bão. Một người làm VIP, đồng đội hộ tống tới điểm thoát.',
+      };
+      const MODES = { de: 'Gỡ bom', cs: 'Giải cứu con tin', as: 'Ám sát VIP' };
+      const NO_RADAR = new Set(['cs_mansion']);
+      const nameOf = (m) => NAMES[m] || m.replace(/^(de|cs|as)_/, '');
+      const modeOf = (m) => m.slice(0, 2);
+      const art = (m) => `url('/maps/${m}.jpg')`;
+      const esc = (s) =>
+        String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+      const $ = (id) => document.getElementById(id);
+
+      let maps = [];
+      let rooms = [];
+      let max = 5;
+      let filter = 'all';
+      let current = null; // map đang mở chi tiết
+      let me = null; // { id, name }
+
+      // ---------- Hồ sơ ----------
+      const PROFILE_KEY = 'zs-profile';
+      const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+      function loadLocal() {
+        try {
+          const p = JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null');
+          return p && /^[0-9a-f]{32}$/.test(p.id) ? p : null;
+        } catch {
+          return null;
+        }
+      }
+      function saveLocal(p) {
+        try {
+          localStorage.setItem(PROFILE_KEY, JSON.stringify(p));
+        } catch {
+          /* trình duyệt chặn lưu: lần sau phải đặt tên lại */
+        }
+      }
+      function showMe() {
+        $('me').hidden = !me;
+        if (!me) return;
+        $('me-name').textContent = me.name;
+        $('me-avatar').textContent = me.name.trim().charAt(0).toUpperCase() || '?';
+      }
+      function openProfile(rename) {
+        $('p-title').textContent = rename ? 'Đổi tên' : 'Tạo nhân vật';
+        $('p-sub').textContent = rename
+          ? 'Tên mới sẽ dùng cho các lần vào game sau.'
+          : 'Đặt tên hiển thị trong game. Lần sau vào sảnh, chọn map là chơi luôn.';
+        $('p-name').value = me?.name || '';
+        $('p-err').textContent = '';
+        $('profile').dataset.required = rename ? '' : '1';
+        $('profile').showModal();
+        $('p-name').focus();
+      }
+      async function register(id, name) {
+        const r = await fetch('/api/profile', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id, name }),
+        });
+        const d = await r.json();
+        if (!r.ok) throw new Error(d.error || 'Không lưu được');
+        return d;
+      }
+      $('p-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const name = $('p-name').value.trim();
+        $('p-go').disabled = true;
+        try {
+          me = await register(me?.id || newId(), name);
+          saveLocal(me);
+          showMe();
+          $('profile').close();
+        } catch (err) {
+          $('p-err').textContent = err.message;
+        }
+        $('p-go').disabled = false;
+      });
+      // Lần đầu: bắt buộc tạo nhân vật (không đóng bằng Esc)
+      $('profile').addEventListener('cancel', (e) => {
+        if ($('profile').dataset.required) e.preventDefault();
+      });
+      $('me').addEventListener('click', () => openProfile(true));
+
+      async function initProfile() {
+        const local = loadLocal();
+        if (!local) return openProfile(false);
+        me = local;
+        showMe();
+        // Sảnh mất dữ liệu (máy chủ mới) thì đăng ký lại cùng tên; tên bị chiếm thì đặt tên khác.
+        const r = await fetch(`/api/profile/${local.id}`).catch(() => null);
+        if (r && r.status === 404) {
+          try {
+            me = await register(local.id, local.name);
+            saveLocal(me);
+          } catch {
+            openProfile(false);
+          }
+        } else if (r && r.ok) {
+          me = await r.json();
+          saveLocal(me);
+          showMe();
+        }
+      }
+
+      // ---------- Vào phòng ----------
+      // Đồ hoạ HD: chọn ở phòng chờ, nhớ trên máy, gửi kèm khi vào trận
+      const HD_KEY = 'zs-hd';
+      const hdOn = () => {
+        try {
+          return localStorage.getItem(HD_KEY) !== '0';
+        } catch {
+          return true;
+        }
+      };
+      function joinUrl(port, team) {
+        const q = new URLSearchParams({ name: me.name, cid: me.id, play: '1', hd: hdOn() ? '1' : '0' });
+        if (team) q.set('team', team);
+        return `http://${location.hostname}:${port}/?${q}`;
+      }
+      const post = async (url, body = {}) => {
+        const r = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ pid: me?.id, ...body }),
+        });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(d.error || 'Có lỗi, thử lại');
+        return d;
+      };
+
+      // ---------- Danh sách phòng ----------
+      const STATE = { waiting: 'Phòng chờ', starting: 'Đang bật server', playing: 'Đang chơi' };
+      function roomCard(r) {
+        const mode = modeOf(r.map || 'de');
+        const ct = r.people.filter((p) => p.team === 'CT').length + (r.botList || []).filter((b) => b.team === 'CT').length;
+        const t = r.people.filter((p) => p.team === 'T').length + (r.botList || []).filter((b) => b.team === 'T').length;
+        const bots = r.bots;
+        const slots = Array.from({ length: 16 }, (_, i) =>
+          i < r.people.length ? '<i class="h"></i>' : i < r.people.length + bots ? '<i class="b"></i>' : '<i></i>'
+        ).join('');
+        const who = r.people.length ? r.people.map((p) => esc(p.name)).join(' · ') : 'Chưa có ai';
+        const chip =
+          r.state === 'playing'
+            ? '<span class="chip play">Đang chơi</span>'
+            : r.state === 'starting'
+              ? '<span class="chip wait"><span class="spin"></span> Đang bật</span>'
+              : '<span class="chip wait">Phòng chờ</span>';
+        return `<article class="room ${mode === 'cs' ? 'hostage' : ''}">
+          <div class="art" style="background-image:${r.map ? art(r.map) : 'none'}"></div>
+          <div class="info">
+            <div class="top">
+              <span class="mapname">${esc(r.map ? nameOf(r.map) : '…')}</span>
+              <span class="chip mode">${esc(MODES[mode] || '')}</span>
+              <span class="chip">Phòng ${r.id}</span>${chip}
+            </div>
+            <div class="slots" aria-label="${r.people.length} người, ${bots} bot trên 16 chỗ">${slots}</div>
+            <div class="meta">
+              <span>Chủ phòng <b>${esc(r.owner || '?')}</b></span>
+              <span>zSafety <b class="ct">${ct}</b> · Scambodia <b class="t">${t}</b></span>
+              <span><b>${bots}</b> bot</span>
+              ${r.state === 'playing' ? `<span class="score">Tỉ số <b class="ct">${r.score?.CT ?? 0}</b> : <b class="t">${r.score?.T ?? 0}</b></span>` : ''}
+            </div>
+            <div class="who">${who}</div>
+          </div>
+          <div class="actions">
+            <button class="btn" type="button" data-open="${r.id}">Vào phòng</button>
+          </div>
+        </article>`;
+      }
+
+      function drawTiles() {
+        $('tiles').innerHTML = maps
+          .filter((m) => filter === 'all' || modeOf(m) === filter || (filter === 'cs' && modeOf(m) === 'as'))
+          .map(
+            (m) =>
+              `<button type="button" class="tile ${modeOf(m) !== 'de' ? 'hostage' : ''}" data-map="${m}" style="background-image:${art(m)}" aria-label="${esc(nameOf(m))}"><small>${esc(MODES[modeOf(m)] || '')}</small><span>${esc(nameOf(m))}</span></button>`
+          )
+          .join('');
+      }
+
+      // ---------- Chi tiết map ----------
+      // Đủ số phòng thì không tạo thêm được
+      function drawDetailRooms() {
+        $('d-new').disabled = rooms.length >= max;
+        $('d-new').title = rooms.length >= max ? `Đã đủ ${max} phòng` : '';
+      }
+      function openDetail(m) {
+        current = m;
+        const host = modeOf(m) !== 'de';
+        $('d-hero').className = `hero ${host ? 'hostage' : ''}`;
+        $('d-hero').style.backgroundImage = art(m);
+        $('d-mode').textContent = MODES[modeOf(m)] || '';
+        $('d-name').textContent = nameOf(m);
+        $('d-desc').textContent = DESC[m] || '';
+        $('d-radar').innerHTML = NO_RADAR.has(m)
+          ? '<span class="none">Chưa có radar</span>'
+          : `<img src="/maps/${m}.png" alt="Radar ${esc(nameOf(m))}" onerror="this.parentNode.innerHTML='<span class=none>Chưa có radar</span>'">`;
+        $('d-status').textContent = '';
+        $('d-status').className = 'status';
+        drawDetailRooms();
+        $('detail').showModal();
+      }
+
+      async function createRoom(m) {
+        if (!me) return openProfile(false);
+        const st = $('d-status');
+        $('d-new').disabled = true;
+        st.className = 'status';
+        st.innerHTML = '<span class="spin"></span> Đang tạo phòng…';
+        try {
+          // Bot: chủ phòng thêm ở phòng chờ
+          const d = await post('/api/rooms', { map: m, bots: 0 });
+          $('detail').close();
+          openRoom(d.id);
+          refresh();
+        } catch (err) {
+          st.className = 'status err';
+          st.textContent = err.message;
+        } finally {
+          $('d-new').disabled = rooms.length >= max;
+        }
+      }
+
+      // ---------- Phòng chờ ----------
+      let roomId = null; // phòng đang mở
+      let roomData = null;
+      let roomTimer = 0;
+      let lastState = '';
+      let entering = false;
+
+      function openRoom(id) {
+        if (!me) return openProfile(false);
+        roomId = Number(id);
+        roomData = null;
+        lastState = '';
+        entering = false;
+        $('r-status').textContent = '';
+        $('r-status').className = 'status';
+        $('r-map').innerHTML = maps.map((m) => `<option value="${m}">${esc(nameOf(m))} (${m})</option>`).join('');
+        history.replaceState(null, '', `#phong-${roomId}`);
+        if (!$('room').open) $('room').showModal();
+        pingRoom();
+        clearInterval(roomTimer);
+        roomTimer = setInterval(pingRoom, 2000);
+      }
+      function closeRoom() {
+        clearInterval(roomTimer);
+        if (roomId && !entering) post(`/api/rooms/${roomId}/leave`).catch(() => {});
+        roomId = null;
+        history.replaceState(null, '', location.pathname);
+        if ($('room').open) $('room').close();
+        refresh();
+      }
+      async function pingRoom() {
+        if (!roomId) return;
+        try {
+          roomData = await post(`/api/rooms/${roomId}/join`);
+          drawRoom();
+        } catch (err) {
+          $('r-status').className = 'status err';
+          $('r-status').textContent = err.message;
+          if (/không còn/i.test(err.message)) setTimeout(closeRoom, 1500);
+        }
+      }
+      async function enterGame() {
+        if (!roomData || !roomData.myTeam || roomData.state !== 'playing') return;
+        entering = true;
+        clearInterval(roomTimer);
+        $('r-status').className = 'status';
+        $('r-status').innerHTML = '<span class="spin"></span> Đang vào trận…';
+        // Báo sảnh mình đang vào game: phòng không bị xoá trong lúc tải game
+        await post(`/api/rooms/${roomId}/enter`).catch(() => {});
+        location.href = joinUrl(roomData.port, roomData.myTeam);
+      }
+      function drawRoom() {
+        const r = roomData;
+        if (!r) return;
+        const host = modeOf(r.map) !== 'de';
+        $('r-hero').className = `hero ${host ? 'hostage' : ''}`;
+        $('r-hero').style.backgroundImage = art(r.map);
+        $('r-title').textContent = `Phòng ${r.id} · ${nameOf(r.map)}`;
+        $('r-sub').innerHTML = `Chủ phòng <b>${esc(r.owner || '?')}</b> · ${esc(MODES[modeOf(r.map)] || '')}${
+          r.state === 'playing' ? ` · Tỉ số <b>${r.score?.CT ?? 0} : ${r.score?.T ?? 0}</b>` : ''
+        }`;
+        $('r-state').className = `chip ${r.state === 'playing' ? 'play' : 'wait'}`;
+        $('r-state').innerHTML = r.state === 'starting' ? '<span class="spin"></span> Đang bật server' : STATE[r.state];
+        const li = (p) =>
+          `<li class="${p.me ? 'you' : ''}">${esc(p.name)}${p.me ? ' (bạn)' : ''}${p.ingame ? '<span class="tag">trong trận</span>' : ''}</li>`;
+        const botLi = (b) => `<li class="bot"><b>BOT</b> ${esc(b.name || 'Bot')}</li>`;
+        for (const t of ['CT', 'T']) {
+          const list = r.people.filter((p) => p.team === t);
+          const bots = (r.botList || []).filter((b) => b.team === t);
+          const key = t.toLowerCase();
+          $(`r-${key}-list`).innerHTML =
+            list.length || bots.length ? list.map(li).join('') + bots.map(botLi).join('') : '<li class="empty">Chưa có ai</li>';
+          $(`r-${key}-n`).textContent = `${list.length} người${bots.length ? ` · ${bots.length} bot` : ''}`;
+          const row = $(`r-${key}`).querySelector('.bot-row');
+          row.hidden = !r.canControl || r.state === 'starting';
+          row.querySelector('[data-delta="-1"]').disabled = !bots.length;
+          row.querySelector('[data-delta="1"]').disabled = (r.botList || []).length >= 15;
+          $(`r-${key}`).classList.toggle('mine', r.myTeam === t);
+          const btn = $(`r-${key}`).querySelector('[data-team]');
+          // Đổi sang đội này: không cho nếu hai đội lệch quá maxDiff người (không tính bot)
+          const humans = (team) => r.people.filter((p) => p.team === team && !p.me).length;
+          const other = t === 'CT' ? 'T' : 'CT';
+          const tooMany = humans(t) + 1 - humans(other) > (r.maxDiff ?? 2);
+          btn.textContent =
+            r.myTeam === t ? 'Bạn ở đội này' : tooMany ? 'Đội này đang đông hơn' : `Sang ${t === 'CT' ? 'zSafety' : 'Scambodia'}`;
+          btn.disabled = r.myTeam === t || tooMany;
+        }
+        const none = r.people.filter((p) => !p.team);
+        $('r-none').innerHTML = none.length ? `Chưa chọn đội: <ul class="people">${none.map(li).join('')}</ul>` : '';
+        // Chủ phòng / admin
+        $('r-owner').hidden = !r.canControl;
+        if (r.canControl) {
+          const waiting = r.state === 'waiting';
+          $('r-map').value = r.map;
+          $('r-map').disabled = !waiting;
+          $('r-stop').textContent = waiting ? 'Xoá phòng' : 'Kết thúc trận';
+          $('r-stop').disabled = r.state === 'starting';
+        }
+        // Nút chính
+        const go = $('r-go');
+        const st = $('r-status');
+        if (!entering && !st.classList.contains('err')) st.textContent = '';
+        if (r.state === 'waiting') {
+          go.hidden = !r.canControl;
+          go.textContent = 'Bắt đầu';
+          go.disabled = false;
+          if (!r.canControl && !entering) st.textContent = 'Chờ chủ phòng bắt đầu… Bấm nút dưới đội kia để đổi bên.';
+          if (r.error) {
+            st.className = 'status err';
+            st.textContent = r.error;
+          }
+        } else if (r.state === 'starting') {
+          go.hidden = false;
+          go.disabled = true;
+          go.innerHTML = '<span class="spin"></span> Đang bật server…';
+        } else {
+          go.hidden = false;
+          go.textContent = r.myTeam ? 'Vào trận' : 'Chọn đội để vào trận';
+          go.disabled = !r.myTeam;
+          // Vừa bắt đầu (chờ -> đang chơi) mà đã chọn đội: tự vào trận cùng mọi người
+          if ((lastState === 'starting' || lastState === 'waiting') && r.myTeam && !entering) {
+            st.innerHTML = '<span class="spin"></span> Trận đã bắt đầu, đang vào…';
+            entering = true;
+            setTimeout(() => {
+              entering = false;
+              enterGame();
+            }, 2500);
+          }
+        }
+        lastState = r.state;
+      }
+
+      $('room').addEventListener('click', async (e) => {
+        if (e.target.closest('[data-close]') || e.target === $('room')) return closeRoom();
+        const team = e.target.closest('[data-team]')?.dataset.team;
+        const botBtn = e.target.closest('[data-bot]');
+        try {
+          if (team) {
+            roomData = await post(`/api/rooms/${roomId}/team`, { team });
+            drawRoom();
+          } else if (botBtn) {
+            botBtn.disabled = true;
+            roomData = await post(`/api/rooms/${roomId}/bot`, { team: botBtn.dataset.bot, delta: Number(botBtn.dataset.delta) });
+            drawRoom();
+          } else if (e.target.closest('#r-go')) {
+            if (roomData?.state === 'waiting') {
+              await post(`/api/rooms/${roomId}/start`);
+              pingRoom();
+            } else enterGame();
+          } else if (e.target.closest('#r-stop')) {
+            const waiting = roomData?.state === 'waiting';
+            if (!confirm(waiting ? 'Xoá phòng chờ này?' : 'Kết thúc trận? Mọi người trong game sẽ bị ngắt, phòng về trạng thái chờ.')) return;
+            const d = await post(`/api/rooms/${roomId}/stop`);
+            if (d.deleted) closeRoom();
+            else pingRoom();
+          }
+        } catch (err) {
+          $('r-status').className = 'status err';
+          $('r-status').textContent = err.message;
+          setTimeout(() => $('r-status').classList.remove('err'), 4000);
+        }
+      });
+      $('r-hd').checked = hdOn();
+      $('r-hd').addEventListener('change', () => {
+        try {
+          localStorage.setItem(HD_KEY, $('r-hd').checked ? '1' : '0');
+        } catch {
+          /* trình duyệt chặn lưu: dùng mặc định */
+        }
+      });
+      $('r-map').addEventListener('change', async () => {
+        try {
+          roomData = await post(`/api/rooms/${roomId}/config`, { map: $('r-map').value });
+          drawRoom();
+        } catch (err) {
+          $('r-status').className = 'status err';
+          $('r-status').textContent = err.message;
+        }
+      });
+      $('room').addEventListener('cancel', (e) => {
+        e.preventDefault();
+        closeRoom();
+      });
+
+      $('d-new').addEventListener('click', () => createRoom(current));
+      $('detail').addEventListener('click', (e) => {
+        if (e.target.closest('[data-close]') || e.target === $('detail')) $('detail').close();
+      });
+
+      // ---------- Làm mới ----------
+      async function refresh() {
+        try {
+          const d = await (await fetch('/api/rooms', { cache: 'no-store' })).json();
+          if (!maps.length) {
+            maps = d.maps;
+            drawTiles();
+          }
+          rooms = d.rooms;
+          max = d.max;
+          $('online').textContent = rooms.reduce((s, x) => s + x.people.length, 0);
+          $('count').textContent = `${rooms.length} / ${max} phòng`;
+          $('rooms').innerHTML = rooms.length
+            ? rooms.map(roomCard).join('')
+            : '<div class="empty">Chưa có phòng nào. Chọn map bên phải để tạo phòng chờ.</div>';
+          // Mở lại phòng chờ sau khi tải lại trang / quay về từ game (#phong-N)
+          const h = /^#phong-(\d+)$/.exec(location.hash);
+          if (h && !roomId && me && rooms.some((x) => x.id === Number(h[1]))) openRoom(h[1]);
+          if ($('detail').open) drawDetailRooms();
+        } catch {
+          $('count').textContent = 'Không kết nối được sảnh';
+        }
+      }
+
+      document.addEventListener('click', (e) => {
+        const id = e.target.closest('[data-open]')?.dataset.open;
+        if (!id) return;
+        if ($('detail').open) $('detail').close();
+        openRoom(id);
+      });
+      $('tiles').addEventListener('click', (e) => {
+        const m = e.target.closest('[data-map]')?.dataset.map;
+        if (m) openDetail(m);
+      });
+      document.querySelector('.filters').addEventListener('click', (e) => {
+        const f = e.target.closest('[data-filter]')?.dataset.filter;
+        if (!f) return;
+        filter = f;
+        document.querySelectorAll('[data-filter]').forEach((b) => b.classList.toggle('on', b.dataset.filter === f));
+        drawTiles();
+      });
+
+      initProfile();
+      refresh();
+      setInterval(refresh, 3000);
+    </script>
+  </body>
+</html>

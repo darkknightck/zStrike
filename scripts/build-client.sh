@@ -3,10 +3,12 @@
 #
 # Các bước:
 #  1. Dựng lại cây thư mục vite (src/client/...) trong thư mục tạm.
-#  2. npm install (xash3d-fwgs@1.2.2: engine + renderer webgl2).
-#  3. Vá engine: bản npm có số build = -1 nên host_ver là "-1 0.21 ...". Client CS (cs16-client 0.0.2)
-#     đọc số này và đòi >= 4190, nếu không thì báo "Xash3D version check failed".
-#     Đổi chuỗi định dạng "%i 0.21 %s %s %s" -> "9999%c %s %s %s " (cùng độ dài).
+#  2. npm install (xash3d-fwgs@1.0.0: đúng bản engine của server trong image; bản 1.2.2 làm server
+#     crash mỗi khi người chơi vào game lúc có bot).
+#  3. Chỉ với engine 1.2.x: bản npm có số build = -1 nên host_ver là "-1 0.21 ...", client CS
+#     (cs16-client 0.0.2) đòi >= 4190. Đổi "%i 0.21 %s %s %s" -> "9999%c %s %s %s " (cùng độ dài).
+#     Engine 1.0.0 không cần vá host_ver, nhưng được vá lỗi giật màn hình lúc vừa ngồi xong
+#     (xem chú thích trong đoạn node bên dưới).
 #  4. vite build, chép index.html + assets vào web-ghcr-122/.
 #
 # Thư viện CS (src/cs/*.wasm, *.so) lấy từ image ghcr.io/balintsoos/cs16-web-server vì cs16-client
@@ -32,14 +34,30 @@ docker run --rm -v "$WORK":/app -w /app node:24-alpine sh -c '
     const from = Buffer.from(\"%i 0.21 %s %s %s\\0\", \"latin1\");
     const to = Buffer.from(\"9999%c %s %s %s \\0\", \"latin1\");
     const i = b.indexOf(from);
-    if (i < 0 && b.indexOf(to) < 0) { console.error(\"Không thấy chuỗi host_ver trong xash.wasm\"); process.exit(1); }
-    if (i >= 0) { to.copy(b, i); fs.writeFileSync(p, b); }
+    const ver = require(\"./node_modules/xash3d-fwgs/package.json\").version;
+    if (ver.startsWith(\"1.2\") && i >= 0) { to.copy(b, i); console.log(\"đã vá host_ver\"); }
+    if (ver.startsWith(\"1.0.0\")) {
+      // Vá giật màn hình lúc vừa ngồi xong (CL_PredictMovement, engine/client/cl_pmove.c):
+      // khung hình đổi hull (đứng -> ngồi), origin được nội suy nhưng view_ofs bị chép thẳng
+      // giá trị mới, mắt lệch vài đơn vị 1 khung. Thay phép so sánh usehull (17 byte) để luôn
+      // nội suy view_ofs cùng tỉ lệ với origin; vẫn lưu cl.local.usehull = usehull mới:
+      //   cũ: get from; load usehull; tee l1; get to; load usehull; tee l3; i32.eq
+      //   mới: get to; load usehull; tee l1; set l3; i32.const 1; nop x5
+      const dold = Buffer.from(\"20042802c80122012002280 2c801220346\".replace(/ /g, \"\"), \"hex\");
+      const dnew = Buffer.from(\"20022802c80122012103410101010101 01\".replace(/ /g, \"\"), \"hex\");
+      const j = b.indexOf(dold);
+      if (j < 0 || b.indexOf(dold, j + 1) >= 0) { console.error(\"không thấy đúng 1 chỗ cần vá giật khi ngồi\"); process.exit(1); }
+      dnew.copy(b, j);
+      if (!WebAssembly.validate(b)) { console.error(\"xash.wasm sau khi vá không hợp lệ\"); process.exit(1); }
+      console.log(\"đã vá giật khi ngồi (byte \" + j + \")\");
+    }
+    fs.writeFileSync(p, b);
   " &&
   npm run build
 '
 
-# Thay bản build cũ. Giữ index-D_oQDsUs.js: file giữ chỗ cho mount của docker-compose.ghcr.yml.
-find "$OUT/assets" -name "index-*" ! -name "index-D_oQDsUs.js" -delete
+# Thay bản build cũ (xoá cả wasm của bản build trước)
+find "$OUT/assets" -type f -delete
 cp "$WORK/src/client/dist/index.html" "$OUT/index.html"
 cp "$WORK"/src/client/dist/assets/* "$OUT/assets/"
 echo "Xong: $OUT (người chơi bấm F5 để nhận bản mới)"

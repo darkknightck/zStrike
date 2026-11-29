@@ -1,0 +1,56 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>zStrike bridge</title>
+<script>
+// Cầu nối giữa trang phòng (http://IP:<cổng phòng>) và sảnh (http://IP:27100), nhúng ẩn bằng iframe.
+// 1. Kho lưu chung: IndexedDB của origin sảnh. Mỗi phòng một cổng = một origin riêng, nếu lưu ở trang
+//    phòng thì đổi phòng phải tải lại ~330 MB. Lưu ở đây thì mọi phòng dùng chung một bản.
+// 2. Gọi API sảnh (quyền admin, lệnh server, cài đặt người chơi) cùng origin, không cần CORS.
+// Tin nhắn: {id, op: 'get'|'set'|'del'|'api', key?, value?, path?, body?} -> {id, ok, value?, status?}
+(() => {
+  // Chỉ nhận lệnh từ trang cùng máy chủ (khác cổng)
+  if (!document.referrer || new URL(document.referrer).hostname !== location.hostname) return;
+  const parentOrigin = new URL(document.referrer).origin;
+  let dbp = null;
+  const db = () => (dbp ??= new Promise((ok, fail) => {
+    const r = indexedDB.open('zs-shared', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('kv');
+    r.onsuccess = () => ok(r.result);
+    r.onerror = () => fail(r.error);
+  }));
+  const tx = async (mode, fn) => {
+    const d = await db();
+    return new Promise((ok, fail) => {
+      const t = d.transaction('kv', mode);
+      const req = fn(t.objectStore('kv'));
+      t.oncomplete = () => ok(req.result);
+      t.onerror = t.onabort = () => fail(t.error);
+    });
+  };
+  addEventListener('message', async (e) => {
+    if (e.origin !== parentOrigin || !e.data || typeof e.data.id !== 'number') return;
+    const { id, op, key, value, path, body } = e.data;
+    const reply = (msg, transfer = []) => e.source.postMessage({ id, ...msg }, parentOrigin, transfer);
+    try {
+      if (op === 'get') {
+        const v = await tx('readonly', (s) => s.get(key));
+        reply({ ok: true, value: v }, v instanceof ArrayBuffer ? [v] : []);
+      } else if (op === 'set') {
+        await tx('readwrite', (s) => s.put(value, key));
+        reply({ ok: true });
+      } else if (op === 'del') {
+        await tx('readwrite', (s) => s.delete(key));
+        reply({ ok: true });
+      } else if (op === 'api' && /^\/api\/[\w/]+$/.test(path)) {
+        const r = await fetch(path, { method: 'POST', body: JSON.stringify(body ?? {}), headers: { 'Content-Type': 'application/json' } });
+        reply({ ok: r.ok, status: r.status, value: await r.json().catch(() => null) });
+      } else {
+        reply({ ok: false, value: 'op không hợp lệ' });
+      }
+    } catch (err) {
+      reply({ ok: false, value: String(err) });
+    }
+  });
+  parent.postMessage({ ready: true }, parentOrigin);
+})();
+</script>
