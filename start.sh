@@ -50,6 +50,26 @@ if [ -z "$(ls lobby/maps 2>/dev/null)" ]; then
   cid=$(docker create --platform linux/386 "$IMAGE") && docker cp "$cid:/xashds/public/maps" lobby/ && docker rm "$cid" >/dev/null
 fi
 
+# Gói game cho sảnh tải sẵn (lobby/packs): máy chơi lấy từ image, lấy lại khi image đổi. Máy phát triển
+# sảnh dùng thẳng web-ghcr/*.zip.
+if [ "$DEV" = 0 ]; then
+  img_id=$(docker image inspect -f '{{.Id}}' "$IMAGE")
+  if [ "$(cat lobby/packs/.image 2>/dev/null)" != "$img_id" ]; then
+    echo "  Lấy gói game từ image (cho sảnh tải sẵn)..."
+    rm -rf lobby/packs.tmp && mkdir -p lobby/packs.tmp
+    if cid=$(docker create --platform linux/386 "$IMAGE") \
+      && docker cp "$cid:/xashds/public/gamefiles-lite.zip" lobby/packs.tmp/ \
+      && docker cp "$cid:/xashds/public/hd-pack.zip" lobby/packs.tmp/ \
+      && docker cp "$cid:/xashds/public/custom-pack.zip" lobby/packs.tmp/; then
+      echo "$img_id" >lobby/packs.tmp/.image && rm -rf lobby/packs && mv lobby/packs.tmp lobby/packs
+    else
+      echo "  ⚠ Không lấy được gói game: người chơi sẽ tải lúc vào trận như cũ"
+      rm -rf lobby/packs.tmp
+    fi
+    [ -n "$cid" ] && docker rm "$cid" >/dev/null
+  fi
+fi
+
 # Phòng mặc định của bản cũ (cs16-web-server) chiếm cổng 27016/27018 của phòng 1: tắt nếu còn.
 docker rm -f cs16-web-server cs16-score >/dev/null 2>&1
 

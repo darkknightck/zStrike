@@ -14,6 +14,8 @@ server-logs/
 rooms/
 # Ảnh map cho sảnh + minimap (ảnh minh hoạ + radar từ gói game). Máy chơi tự lấy từ image (start.sh)
 lobby/maps/
+# Gói game cho sảnh tải sẵn: máy chơi tự lấy từ image (start.sh)
+lobby/packs/
 # Hồ sơ người chơi (sinh lúc chạy)
 lobby/players.json
 lobby/admins.json
@@ -25,3 +27,6 @@ package-lock.json
 screenshot.png
 .DS_Store
 __pycache__/
+zstrike-extension.zip
+zstrike-extension-full.zip
+zstrike-extension/

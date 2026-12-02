@@ -6,7 +6,7 @@ import type { Xash3DWebRTC } from './webrtc';
 import type JSZip from 'jszip';
 import { installOverlay } from './overlay';
 import { applyClientId, getClientId, setClientId } from './clientid';
-import { connectBridge } from './bridge';
+import { connectBridge, connectExtension } from './bridge';
 import { settingCommands, syncSettings } from './settings';
 import { prepareRadio } from './radio';
 import { prepareHud } from './hud';
@@ -78,6 +78,8 @@ void roomInfo.then((r) => {
 
 // Cầu nối tới sảnh (kho gói game dùng chung giữa các phòng, quyền admin, cài đặt): xem bridge.ts.
 const bridge = roomInfo.then((r) => connectBridge(r?.lobby_port));
+// Có extension thì gói game lấy từ kho của extension (không phụ thuộc IP máy chủ).
+const extension = roomInfo.then((r) => connectExtension(r?.lobby_port));
 
 const playButton = document.getElementById('play-button') as HTMLButtonElement;
 // Tự vào game sau khi trang tự tải lại (server vừa khởi động lại).
@@ -253,8 +255,8 @@ async function writeZip(
 
 async function initEngine(engine: Xash3DWebRTC): Promise<void> {
   updateStatus('Đang khởi động engine…');
-  const b = await bridge;
-  useSharedCache(b);
+  const [b, ext] = await Promise.all([bridge, extension]);
+  useSharedCache(ext ?? b);
   void syncSettings(b, getClientId());
   const [gamefiles, , hd, custom] = await Promise.all([
     loadPack(GAME_PACK, track(GAME_PACK)),

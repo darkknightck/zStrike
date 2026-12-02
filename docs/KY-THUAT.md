@@ -31,14 +31,33 @@ Trình duyệt ──HTTP──> Sảnh (lobby.py, máy host, :27100) ──dock
 | `wasmmem.ts` | bắt `WebAssembly.Memory` và bảng hàm thật của engine (`HEAPU8` của engine là bản chụp cũ) |
 | `webrtc.ts` | mạng qua WebRTC data channel tới SFU của server |
 | `clientid.ts` | ghi đè mã người chơi trong bộ nhớ engine (mặc định mọi trình duyệt trùng mã, server crash) |
-| `bridge.ts` + `lobby/bridge.html` | iframe tới sảnh: kho IndexedDB chung (gói game tải 1 lần cho mọi phòng) và gọi API sảnh |
-| `gamefiles.ts` | tải gói, lưu từng khúc 32 MB (kho chung → kho riêng → tải mới) |
+| `bridge.ts` + `lobby/bridge.html` | iframe tới sảnh: kho IndexedDB chung (gói game tải 1 lần cho mọi phòng) và gọi API sảnh. `connectExtension`: kho của extension (xem dưới) |
+| `gamefiles.ts` | lấy gói: nhờ sảnh (`bridge.pack`), không được thì tải từ server phòng như cũ (kho chung → kho riêng → tải mới) |
 | `usermsg.ts` | **bọc tin game gửi cho client** (xem dưới) |
 | `overlay.ts` | menu chọn đội / nhân vật / mua / bảng điểm / radio / cài đặt, thanh đội, banner hiệp, tư thế, điều khiển phòng |
 | `hud.ts` | HUD kiểu CS2 + ẩn phần HUD gốc |
 | `minimap.ts` | minimap tròn xoay |
 | `radio.ts` | giọng radio và tiếng chết theo nhân vật |
 | `settings.ts` | cài đặt người chơi (lưu localStorage + hồ sơ ở sảnh) |
+
+### Tải sẵn gói game (`extension/packs.js`, sảnh phát ở `/packs.js`)
+
+- Sảnh phát gói ở `/packs/<gói>.zip` (HEAD + Range `bytes=N-`). Máy phát triển lấy `web-ghcr/*.zip`; máy chơi lấy `lobby/packs/`, do `start.sh` chép từ image (lấy lại khi image đổi, so mã image trong `lobby/packs/.image`). `docker cp` giữ ngày sửa, nên phiên bản trùng với gói server phòng phát.
+- Kho: IndexedDB `zs-shared` của origin sảnh. Khoá `<gói>:<i>` (khúc 32 MB), `<gói>:part` `{version, size, done}` khi đang tải, `<gói>:meta` `{version, size, chunks}` khi xong. Phiên bản = `cỡ-Last-Modified`.
+- Trang sảnh gọi `zsPacks.ensure` ngay khi mở (custom → lite → HD nếu bật), hiện tiến độ ở thanh trên. Vào trận khi chưa xong: client gọi `bridge.pack`, bridge.html chạy cùng `ensure`, tải tiếp từ khúc đã lưu và báo tiến độ.
+- bridge.html lấy origin trang cha từ `location.ancestorOrigins` (Chrome, Safari), không có thì lấy `document.referrer` (Firefox).
+- Trình duyệt tích hợp của Claude desktop không cho iframe khác cổng nhắn tin, nên thử bằng Chrome.
+
+### Extension giữ gói game (`extension/`)
+
+- Kho theo origin, nên đổi IP máy chủ là mất kho. Extension giữ kho ở origin `chrome-extension://nlhchlnebkhpdaibankbhnldfamkenpb` (ID cố định nhờ `key` trong `manifest.json`; khoá riêng không cần, không lưu).
+- Trang sảnh và client nhúng iframe `chrome-extension://<id>/bridge.html` (1,5 giây không có `{ready}` thì coi như không cài). Giao thức như `lobby/bridge.html` (không có `api`), `pack` nhận thêm `prefix` = `http://<máy chủ>:<cổng sảnh>/packs/`. Có extension thì sảnh tải sẵn vào kho extension, client dùng kho extension thay cho kho sảnh.
+- `host_permissions: http://*/*` để kho trong iframe không bị Chrome tách theo trang nhúng (storage partitioning) và để tải gói khác origin. bridge.js chỉ phục vụ trang `http` ở localhost / IP LAN / `.local`, chỉ tải từ đúng máy chủ của trang.
+- `unlimitedStorage`: Chrome không tự xoá kho khi ổ gần đầy. Popup: xem gói đã lưu, xoá hết.
+- Sảnh phát `/zstrike-extension.zip` (nén thư mục `extension/` lúc tải). Sửa extension thì người chơi tải lại, giải nén đè, bấm tải lại ở `chrome://extensions`.
+- Bản đầy đủ (`scripts/build-extension.py` → `zstrike-extension-full.zip`): thêm `packs/*.zip` và `packs/versions.json` {gói: phiên bản}. `packs.js` thấy phiên bản khớp với HEAD của sảnh thì chép từ `chrome.runtime.getURL('packs/…')` vào kho, lệch thì tải từ sảnh. Tốn đĩa gấp đôi (file trong extension + kho IndexedDB).
+- Trang sảnh qua IP LAN là http thường (không phải secure context): không có `navigator.userAgentData`, `navigator.clipboard`. Nhận Chrome bằng `navigator.userAgent`.
+- Thử: Chrome for Testing `--load-extension` (Chrome chính thức đã bỏ cờ này).
 
 ### Bọc user message (`usermsg.ts`)
 

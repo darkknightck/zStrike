@@ -21,6 +21,7 @@ type KV = {
   get<T>(key: string): Promise<T | undefined>;
   set(key: string, value: ArrayBuffer | Meta, transfer?: Transferable[]): Promise<void>;
   del(key: string): Promise<void>;
+  pack?(name: string, onProgress: (loaded: number, total: number, cached: boolean) => void): Promise<Meta>;
 };
 const local: KV = {
   get: (k) => get(k, store),
@@ -95,10 +96,23 @@ async function download(url: string, onProgress: Progress): Promise<Uint8Array> 
   return loaded === total ? out : out.slice(0, loaded);
 }
 
-// Tải 1 gói, ưu tiên bản đã lưu nếu phiên bản (kích thước + ngày sửa) còn khớp với server.
-// Thứ tự: kho chung của sảnh -> kho riêng của trang (bản lưu từ trước khi có kho chung, chuyển sang
+// Tải 1 gói. Có extension / sảnh thì nhờ kho đó (extension/packs.js). Không được thì như cũ, ưu tiên bản đã lưu nếu
+// phiên bản (kích thước + ngày sửa) còn khớp với server phòng. Thứ tự: kho chung của sảnh -> kho riêng của trang (bản lưu từ trước khi có kho chung, chuyển sang
 // kho chung rồi xoá) -> tải từ server.
 export async function loadPack(url: string, onProgress: Progress) {
+  // Có sảnh: gói lấy từ sảnh vào kho chung (thường đã tải sẵn lúc ở sảnh, tải dở thì tải tiếp).
+  if (shared?.pack) {
+    try {
+      const meta = await shared.pack(url, onProgress);
+      const data = await readCache(shared, url, meta.version);
+      if (data) {
+        void dropCache(local, url);
+        return loadAsync(data);
+      }
+    } catch (e) {
+      console.warn(`lobby pack ${url} failed, using room server:`, e);
+    }
+  }
   const head = await fetch(url, { method: 'HEAD', cache: 'no-store' });
   if (!head.ok) throw new Error(`${url}: HTTP ${head.status}`);
   const size = Number(head.headers.get('content-length')) || 0;

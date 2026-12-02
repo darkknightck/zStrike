@@ -1,16 +1,21 @@
 <!doctype html>
 <meta charset="utf-8">
 <title>zStrike bridge</title>
+<script src="/packs.js"></script>
 <script>
 // Cầu nối giữa trang phòng (http://IP:<cổng phòng>) và sảnh (http://IP:27100), nhúng ẩn bằng iframe.
 // 1. Kho lưu chung: IndexedDB của origin sảnh. Mỗi phòng một cổng = một origin riêng, nếu lưu ở trang
 //    phòng thì đổi phòng phải tải lại ~330 MB. Lưu ở đây thì mọi phòng dùng chung một bản.
-// 2. Gọi API sảnh (quyền admin, lệnh server, cài đặt người chơi) cùng origin, không cần CORS.
-// Tin nhắn: {id, op: 'get'|'set'|'del'|'api', key?, value?, path?, body?} -> {id, ok, value?, status?}
+// 2. Tải gói game vào kho chung (packs.js), tải tiếp phần trang sảnh tải dở, báo tiến độ.
+// 3. Gọi API sảnh (quyền admin, lệnh server, cài đặt người chơi) cùng origin, không cần CORS.
+// Tin nhắn: {id, op: 'get'|'set'|'del'|'pack'|'api', key?, value?, path?, body?} -> {id, ok, value?, status?}
+// 'pack' gửi thêm {id, progress: [đã tải, tổng, có sẵn]} trong lúc tải.
 (() => {
-  // Chỉ nhận lệnh từ trang cùng máy chủ (khác cổng)
-  if (!document.referrer || new URL(document.referrer).hostname !== location.hostname) return;
-  const parentOrigin = new URL(document.referrer).origin;
+  // Chỉ nhận lệnh từ trang cùng máy chủ (khác cổng). Origin trang cha: ancestorOrigins (Chrome, Safari),
+  // không có thì lấy referrer (Firefox); có trình duyệt không gửi referrer.
+  const from = location.ancestorOrigins?.[0] || document.referrer;
+  if (!from || new URL(from).hostname !== location.hostname) return;
+  const parentOrigin = new URL(from).origin;
   let dbp = null;
   const db = () => (dbp ??= new Promise((ok, fail) => {
     const r = indexedDB.open('zs-shared', 1);
@@ -41,6 +46,15 @@
       } else if (op === 'del') {
         await tx('readwrite', (s) => s.delete(key));
         reply({ ok: true });
+      } else if (op === 'pack') {
+        let last = 0;
+        const meta = await zsPacks.ensure(key, (loaded, total, cached) => {
+          const now = Date.now();
+          if (now - last < 150 && loaded < total) return;
+          last = now;
+          e.source.postMessage({ id, progress: [loaded, total, cached] }, parentOrigin);
+        });
+        reply({ ok: true, value: meta });
       } else if (op === 'api' && /^\/api\/[\w/]+$/.test(path)) {
         const r = await fetch(path, { method: 'POST', body: JSON.stringify(body ?? {}), headers: { 'Content-Type': 'application/json' } });
         reply({ ok: r.ok, status: r.status, value: await r.json().catch(() => null) });

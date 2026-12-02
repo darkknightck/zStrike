@@ -115,6 +115,61 @@
         color: var(--text);
         font-variant-numeric: tabular-nums;
       }
+      /* Tải sẵn gói game */
+      .prefetch {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        color: var(--muted);
+        font-size: 13px;
+        white-space: nowrap;
+      }
+      .prefetch .bar {
+        width: 90px;
+        height: 4px;
+        border-radius: 2px;
+        background: var(--line-2);
+        overflow: hidden;
+      }
+      .prefetch .bar i {
+        display: block;
+        height: 100%;
+        width: 0;
+        background: var(--accent);
+        transition: width 0.3s;
+      }
+      .prefetch.ok {
+        color: var(--go);
+      }
+      .prefetch.ok .bar {
+        display: none;
+      }
+      /* Nút cài extension giữ gói game */
+      .ext-btn {
+        padding: 4px 10px;
+        border: 1px solid var(--line-2);
+        border-radius: 4px;
+        background: none;
+        color: var(--muted);
+        font-size: 13px;
+        white-space: nowrap;
+        cursor: pointer;
+      }
+      .ext-btn:hover {
+        color: var(--text);
+        border-color: var(--accent);
+      }
+      .ext-steps {
+        margin: 0;
+        padding-left: 20px;
+        color: var(--muted);
+        font-size: 14px;
+        line-height: 1.7;
+      }
+      .ext-steps b,
+      .ext-steps code {
+        color: var(--text);
+      }
       .me {
         display: flex;
         align-items: center;
@@ -667,7 +722,8 @@
         color: var(--danger);
       }
 
-      #profile {
+      #profile,
+      #ext-help {
         width: min(440px, calc(100% - 32px));
       }
       .prof {
@@ -675,6 +731,41 @@
         flex-direction: column;
         gap: 14px;
         padding: 28px;
+      }
+      .p-link {
+        align-self: flex-start;
+        padding: 0;
+        border: 0;
+        background: none;
+        color: var(--muted);
+        font-size: 13px;
+        text-decoration: underline;
+        cursor: pointer;
+      }
+      .p-restore {
+        display: flex;
+        gap: 8px;
+      }
+      .p-restore input {
+        flex: 1;
+        font-family: ui-monospace, Menlo, monospace;
+        font-size: 13px;
+      }
+      .p-code {
+        color: var(--muted);
+        font-size: 13px;
+        line-height: 1.6;
+      }
+      .p-code code {
+        display: block;
+        margin: 4px 0;
+        padding: 6px 8px;
+        border-radius: 4px;
+        background: rgba(255, 255, 255, 0.06);
+        color: var(--text);
+        font-size: 12px;
+        word-break: break-all;
+        user-select: all;
       }
       .prof h3 {
         margin: 0;
@@ -742,7 +833,8 @@
           padding: 0 16px;
         }
         .tabs,
-        .online {
+        .online,
+        .prefetch .bar {
           display: none;
         }
         .me {
@@ -993,6 +1085,12 @@
     <header class="topbar">
       <div class="logo">z<b>Strike</b></div>
       <div class="online"><i aria-hidden="true"></i><b id="online">0</b> người đang chơi</div>
+      <div class="prefetch" id="prefetch" hidden title="Gói game tải sẵn ở sảnh, vào trận không phải chờ tải">
+        <span id="prefetch-text"></span><span class="bar"><i id="prefetch-bar"></i></span>
+      </div>
+      <button class="ext-btn" id="ext-open" type="button" hidden title="Lưu gói game một lần, đổi IP / đổi máy chủ không phải tải lại">
+        Giữ game khi đổi IP
+      </button>
       <button class="me" id="me" type="button" title="Đổi tên" hidden>
         <span class="avatar" id="me-avatar">?</span><span id="me-name"></span>
       </button>
@@ -1094,17 +1192,49 @@
       </div>
     </dialog>
 
+    <!-- Hướng dẫn cài extension giữ gói game (thư mục extension/) -->
+    <dialog id="ext-help" aria-labelledby="ext-title">
+      <form class="prof" method="dialog">
+        <h3 id="ext-title">Giữ game khi đổi IP</h3>
+        <p>
+          Gói game lưu theo địa chỉ trang, nên đổi IP máy chủ là phải tải lại ~330 MB. Cài extension này
+          (Chrome, Edge, Brave) thì game lưu trong extension, chỉ tải một lần.
+        </p>
+        <ol class="ext-steps">
+          <li>Tải <a href="/zstrike-extension.zip" download>zstrike-extension.zip</a> rồi <b>giải nén</b>.</li>
+          <li>Mở <code id="ext-url">chrome://extensions</code> <button type="button" class="p-link" id="ext-copy">chép</button> ở thanh địa chỉ.</li>
+          <li>Bật <b>Chế độ dành cho nhà phát triển</b> (Developer mode, góc trên bên phải).</li>
+          <li>Bấm <b>Tải tiện ích đã giải nén</b> (Load unpacked), chọn thư mục <b>zstrike-extension</b>.</li>
+          <li>Tải lại trang này.</li>
+        </ol>
+        <p>Đừng xoá thư mục đã giải nén: xoá là mất extension.</p>
+        <button class="btn" type="submit">Đóng</button>
+      </form>
+    </dialog>
+
     <!-- Hồ sơ người chơi -->
     <dialog id="profile" aria-labelledby="p-title">
       <form class="prof" id="p-form" method="dialog">
         <h3 id="p-title">Tạo nhân vật</h3>
         <p id="p-sub">Đặt tên hiển thị trong game. Lần sau vào sảnh, chọn map là chơi luôn.</p>
-        <input id="p-name" maxlength="20" autocomplete="nickname" placeholder="Tên của bạn" required />
+        <input id="p-name" maxlength="32" autocomplete="nickname" placeholder="Tên của bạn" required />
         <div class="status err" id="p-err"></div>
         <button class="btn" type="submit" id="p-go">Vào sảnh</button>
+        <!-- Hồ sơ lưu trong trình duyệt theo địa chỉ trang: đổi IP / đổi máy thì nhập mã để dùng lại -->
+        <div class="p-code" id="p-code-show" hidden>
+          Mã hồ sơ của bạn (giữ riêng, dùng để vào lại ở máy hoặc địa chỉ khác):
+          <code id="p-code"></code>
+          <button type="button" class="btn small" id="p-copy">Chép</button>
+        </div>
+        <button type="button" class="p-link" id="p-restore-open">Đã có hồ sơ? Nhập mã hồ sơ</button>
+        <div class="p-restore" id="p-restore" hidden>
+          <input id="p-restore-code" maxlength="32" autocomplete="off" spellcheck="false" placeholder="Mã hồ sơ (32 ký tự)" />
+          <button type="button" class="btn ghost" id="p-restore-go">Dùng hồ sơ này</button>
+        </div>
       </form>
     </dialog>
 
+    <script src="/packs.js"></script>
     <script>
       const NAMES = {
         de_dust2: 'Dust II', de_dust: 'Dust', de_inferno: 'Inferno', de_nuke: 'Nuke', de_train: 'Train',
@@ -1189,6 +1319,11 @@
           : 'Đặt tên hiển thị trong game. Lần sau vào sảnh, chọn map là chơi luôn.';
         $('p-name').value = me?.name || '';
         $('p-err').textContent = '';
+        // Đổi tên: hiện mã hồ sơ để lưu lại. Tạo mới: cho nhập mã hồ sơ cũ.
+        $('p-code-show').hidden = !rename || !me;
+        $('p-code').textContent = me?.id || '';
+        $('p-restore-open').hidden = !!rename;
+        $('p-restore').hidden = true;
         $('profile').dataset.required = rename ? '' : '1';
         $('profile').showModal();
         $('p-name').focus();
@@ -1206,6 +1341,17 @@
       $('p-form').addEventListener('submit', async (e) => {
         e.preventDefault();
         const name = $('p-name').value.trim();
+        // Dán mã hồ sơ vào ô tên: coi như khôi phục hồ sơ, không để mã thành tên hiện cho mọi người
+        if (/^[0-9a-f]{12,}$/i.test(name)) {
+          $('p-name').value = '';
+          if (name.length === 32) {
+            $('p-restore-code').value = name;
+            $('p-restore-go').click();
+          } else {
+            $('p-err').textContent = 'Đây là mã hồ sơ? Bấm "Đã có hồ sơ?" và nhập đủ 32 ký tự.';
+          }
+          return;
+        }
         $('p-go').disabled = true;
         try {
           me = await register(me?.id || newId(), name);
@@ -1213,9 +1359,40 @@
           showMe();
           $('profile').close();
         } catch (err) {
-          $('p-err').textContent = err.message;
+          $('p-err').textContent = /đã có người dùng/i.test(err.message)
+            ? `${err.message}. Nếu là bạn (vào từ máy / địa chỉ khác), bấm "Đã có hồ sơ?" và nhập mã hồ sơ.`
+            : err.message;
         }
         $('p-go').disabled = false;
+      });
+      $('p-restore-open').addEventListener('click', () => {
+        $('p-restore').hidden = false;
+        $('p-restore-code').focus();
+      });
+      $('p-restore-go').addEventListener('click', async () => {
+        const code = $('p-restore-code').value.trim().toLowerCase();
+        if (!/^[0-9a-f]{32}$/.test(code)) {
+          $('p-err').textContent = 'Mã hồ sơ gồm 32 ký tự 0-9, a-f';
+          return;
+        }
+        const r = await fetch(`/api/profile/${code}`).catch(() => null);
+        if (!r || !r.ok) {
+          $('p-err').textContent = 'Không tìm thấy hồ sơ với mã này';
+          return;
+        }
+        me = await r.json();
+        saveLocal(me);
+        showMe();
+        $('profile').close();
+        refresh();
+      });
+      $('p-copy').addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(me?.id || '');
+          $('p-copy').textContent = 'Đã chép';
+        } catch {
+          /* trang http: trình duyệt có thể chặn, người dùng tự bôi đen mã */
+        }
       });
       // Lần đầu: bắt buộc tạo nhân vật (không đóng bằng Esc)
       $('profile').addEventListener('cancel', (e) => {
@@ -1532,7 +1709,103 @@
         } catch {
           /* trình duyệt chặn lưu: dùng mặc định */
         }
+        prefetch();
       });
+
+      // ---------- Tải sẵn gói game ----------
+      // Mở sảnh là tải gói game vào kho chung (extension/packs.js), vào trận chỉ còn giải nén. Vào trận khi
+      // chưa xong thì trang phòng tải tiếp phần còn lại. Bật HD thì tải thêm gói HD.
+      // Có extension (extension/, cùng giao thức với bridge.html) thì tải vào kho của extension: đổi IP vẫn
+      // dùng lại. Không có thì kho của origin sảnh, và hiện nút hướng dẫn cài (chỉ trình duyệt Chromium máy tính).
+      const EXT_ID = 'nlhchlnebkhpdaibankbhnldfamkenpb';
+      // navigator.userAgentData chỉ có ở https / localhost, trang sảnh qua IP LAN thì không có: dùng userAgent.
+      const ua = navigator.userAgent;
+      const desktopChromium = /Chrome\//.test(ua) && !/Mobile|Android/.test(ua);
+      const extReady = new Promise((resolve) => {
+        const origin = `chrome-extension://${EXT_ID}`;
+        const frame = document.createElement('iframe');
+        frame.hidden = true;
+        frame.src = `${origin}/bridge.html`;
+        let seq = 0;
+        const jobs = new Map();
+        const timer = setTimeout(() => {
+          frame.remove();
+          $('ext-open').hidden = !desktopChromium;
+          resolve(null);
+        }, 1500);
+        addEventListener('message', (e) => {
+          if (e.origin !== origin) return;
+          const d = e.data;
+          if (d?.ready) {
+            clearTimeout(timer);
+            resolve({
+              ensure: (key, onProgress) =>
+                new Promise((ok, fail) => {
+                  const id = ++seq;
+                  jobs.set(id, { ok, fail, onProgress });
+                  frame.contentWindow.postMessage({ id, op: 'pack', key, prefix: `${location.origin}/packs/` }, origin);
+                }),
+            });
+            return;
+          }
+          const job = jobs.get(d?.id);
+          if (!job) return;
+          if (d.progress) return job.onProgress?.(...d.progress);
+          jobs.delete(d.id);
+          d.ok ? job.ok(d.value) : job.fail(new Error(d.value));
+        });
+        document.body.append(frame);
+      });
+      $('ext-open').addEventListener('click', () => $('ext-help').showModal());
+      $('ext-copy').addEventListener('click', () => {
+        const url = /Edg\//.test(ua) ? 'edge://extensions' : 'chrome://extensions';
+        $('ext-url').textContent = url;
+        // navigator.clipboard cũng chỉ có ở https / localhost: không có thì chọn sẵn chữ để bấm Ctrl+C
+        if (navigator.clipboard) return navigator.clipboard.writeText(url).then(() => ($('ext-copy').textContent = 'đã chép'));
+        getSelection().selectAllChildren($('ext-url'));
+        $('ext-copy').textContent = 'bấm Ctrl+C / ⌘C';
+      });
+
+      let prefetching = null;
+      async function prefetch() {
+        if (prefetching || !window.zsPacks) return;
+        const names = ['custom-pack.zip', 'gamefiles-lite.zip', ...(hdOn() ? ['hd-pack.zip'] : [])];
+        const box = $('prefetch');
+        prefetching = (async () => {
+          const store = (await extReady) ?? zsPacks;
+          const sizes = await Promise.all(names.map((n) => zsPacks.info(n).then((i) => i.size)));
+          const total = sizes.reduce((a, b) => a + b, 0);
+          const got = names.map(() => 0);
+          const show = () => {
+            const pct = Math.floor((got.reduce((a, b) => a + b, 0) / total) * 100);
+            $('prefetch-text').textContent = `Tải sẵn game ${pct}%`;
+            $('prefetch-bar').style.width = `${pct}%`;
+          };
+          box.hidden = false;
+          box.classList.remove('ok');
+          show();
+          for (const [i, n] of names.entries()) {
+            await store.ensure(n, (loaded) => {
+              got[i] = loaded;
+              show();
+            });
+            got[i] = sizes[i];
+          }
+          box.classList.add('ok');
+          $('prefetch-text').textContent = store === zsPacks ? '✓ Game đã tải sẵn' : '✓ Game đã lưu (extension)';
+        })()
+          .catch((e) => {
+            // Sảnh không có gói (bản cũ) hoặc lỗi mạng: trang phòng tự tải như trước
+            console.warn('prefetch:', e);
+            box.hidden = true;
+          })
+          .finally(() => {
+            prefetching = null;
+            // Bật HD trong lúc đang tải: tải thêm gói HD
+            if (hdOn() && !names.includes('hd-pack.zip')) prefetch();
+          });
+      }
+      prefetch();
       $('r-map').addEventListener('change', async () => {
         try {
           roomData = await post(`/api/rooms/${roomId}/config`, { map: $('r-map').value });

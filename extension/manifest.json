@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "zStrike - giữ gói game",
+  "description": "Lưu gói game zStrike một lần, đổi IP / đổi máy chủ vẫn dùng lại, không phải tải lại.",
+  "version": "1.0",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAo0WyHiwaaInETl5VylN0lKF1NXM+0EiUZ9SlFChGScD1HZEoDJurOju6xo+C5QigJRhtmJ899RvBOjmqoMo366EksY/50PUGZc2u4WsX+wQtoKEpYbqKR+PgwzY4uYyE1S39qA0Vve9r793OqgORWGtL+07nBOOXm1nte/2Jx4KZWZJGzfaXmO7hLRyc/a4p5cvG2KbYAm7PQohZFyKPNqTckhYG+8HotvC0j1D3JCmUFCwfBUNuPVJO7zcErV0jC0K5HoTf3bKy/2MjfxZtHIUjCckXlk0sZyhldRRijs4weNcfot0WlQ+0COMmiLvsCnIcIyoAhk8k8pB4eFzoIwIDAQAB",
+  "permissions": ["unlimitedStorage"],
+  "host_permissions": ["http://*/*"],
+  "web_accessible_resources": [{ "resources": ["bridge.html"], "matches": ["http://*/*"] }],
+  "action": { "default_title": "zStrike", "default_popup": "popup.html" }
+}

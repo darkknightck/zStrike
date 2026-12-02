@@ -18,13 +18,17 @@ ZSTRIKE_IMAGE (image phòng, mặc định ghcr.io/darkknightck/zstrike:latest),
 máy đè lên image, docker-compose.room.dev.yml).
 """
 
+import email.utils
+import io
 import json
 import os
+import shutil
 import re
 import subprocess
 import sys
 import threading
 import time
+import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -35,6 +39,10 @@ YAPB_CFG = os.path.join(ROOT, "custom/yapb/addons/yapb/conf/yapb.cfg")
 # Ảnh map cho trang sảnh: <map>.jpg ảnh minh hoạ (AI, tạo một lần), <map>.png radar từ gói game
 # (scripts/build_packs.py lobbymaps). Thư mục này không đưa lên Git.
 MAPS_IMG = os.path.join(ROOT, "lobby/maps")
+# Gói game cho trang sảnh tải sẵn (extension/packs.js). Máy phát triển: web-ghcr/; máy chơi: start.sh lấy
+# từ image ra lobby/packs/ (cùng file với phòng, nhất là custom-pack phải khớp model của server).
+PACK_NAMES = ("gamefiles-lite.zip", "hd-pack.zip", "custom-pack.zip")
+PACK_DIR = os.path.join(ROOT, "web-ghcr" if os.environ.get("ZSTRIKE_DEV") == "1" else "lobby/packs")
 
 # Map có đủ ở server (image + cs_mansion) và trong gói game của trình duyệt.
 MAPS = """de_dust2 de_dust de_inferno de_nuke de_train de_aztec de_cbble de_dust de_prodigy de_vertigo
@@ -65,6 +73,9 @@ def save_profile(pid, name):
         return None, "Mã người chơi không hợp lệ"
     if not NAME_RE.match(name):
         return None, "Tên dài 2–20 ký tự, không dùng dấu nháy, ; < > hoặc \\"
+    # Chuỗi hex dài trông như mã hồ sơ: không cho làm tên (mã là bí mật, tên hiện cho mọi người)
+    if re.fullmatch(r"[0-9a-fA-F]{12,}", name):
+        return None, "Tên không được là mã hồ sơ"
     with players_lock:
         players = load_players()
         for other, p in players.items():
@@ -469,14 +480,75 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def send_pack(self, name, head=False):
+        """Gói game: hỗ trợ HEAD (phiên bản = cỡ + ngày sửa) và Range 'bytes=N-' (tải tiếp)."""
+        fp = os.path.join(PACK_DIR, name)
+        if not os.path.isfile(fp):
+            self.send_response(404)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        st = os.stat(fp)
+        size, start = st.st_size, 0
+        m = re.fullmatch(r"bytes=(\d+)-", self.headers.get("Range") or "")
+        if m and 0 < int(m.group(1)) < size:
+            start = int(m.group(1))
+        self.send_response(206 if start else 200)
+        self.send_header("Content-Type", "application/zip")
+        self.send_header("Content-Length", str(size - start))
+        self.send_header("Last-Modified", email.utils.formatdate(st.st_mtime, usegmt=True))
+        self.send_header("Accept-Ranges", "bytes")
+        self.send_header("Cache-Control", "no-cache")
+        if start:
+            self.send_header("Content-Range", f"bytes {start}-{size - 1}/{size}")
+        self.end_headers()
+        if head:
+            return
+        try:
+            with open(fp, "rb") as f:
+                f.seek(start)
+                shutil.copyfileobj(f, self.wfile, 1 << 20)
+        except (BrokenPipeError, ConnectionResetError):
+            pass  # người chơi vào trận / đóng tab giữa chừng
+
+    def send_extension(self):
+        """Extension giữ gói game (thư mục extension/), nén zip tại chỗ để người chơi tải về cài."""
+        buf = io.BytesIO()
+        src = os.path.join(ROOT, "extension")
+        with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+            for name in sorted(os.listdir(src)):
+                if not name.startswith("."):
+                    z.write(os.path.join(src, name), f"zstrike-extension/{name}")
+        body = buf.getvalue()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/zip")
+        self.send_header("Content-Disposition", 'attachment; filename="zstrike-extension.zip"')
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_HEAD(self):
+        m = re.fullmatch(r"/packs/([\w.-]+)", self.path.split("?")[0])
+        if m and m.group(1) in PACK_NAMES:
+            return self.send_pack(m.group(1), head=True)
+        self.send_response(404)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
     def do_GET(self):
         path = self.path.split("?")[0]
-        if path in ("/", "/index.html", "/bridge.html"):
-            name = "bridge.html" if path == "/bridge.html" else "index.html"
-            with open(os.path.join(ROOT, "lobby", name), "rb") as f:
+        if (m := re.fullmatch(r"/packs/([\w.-]+)", path)) and m.group(1) in PACK_NAMES:
+            return self.send_pack(m.group(1))
+        if path == "/zstrike-extension.zip":
+            return self.send_extension()
+        if path in ("/", "/index.html", "/bridge.html", "/packs.js"):
+            name = path.lstrip("/") or "index.html"
+            # packs.js dùng chung với extension, bản gốc nằm ở extension/
+            with open(os.path.join(ROOT, "extension" if name == "packs.js" else "lobby", name), "rb") as f:
                 body = f.read()
             self.send_response(200)
-            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Type", ("text/javascript" if name.endswith(".js") else "text/html") + "; charset=utf-8")
             self.send_header("Cache-Control", "no-store" if name == "index.html" else "no-cache")
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()

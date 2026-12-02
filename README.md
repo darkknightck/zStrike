@@ -34,7 +34,8 @@ Chi tiết kỹ thuật (cách các phần hoạt động, các bản vá engine
 - Tạo phòng theo map (26 map, ảnh minh hoạ riêng), tối đa 5 phòng cùng lúc.
 - Phòng chờ: vào là tự xếp đội cân bằng (bằng nhau thì vào bên trái), tự đổi bên được nhưng hai đội không lệch quá 2 người. Chủ phòng chọn map, thêm / bớt bot từng đội, bấm **Bắt đầu** thì server mới bật; mọi người tự vào trận đúng đội.
 - Phòng không còn người thật thì tự tắt và xoá.
-- Gói game ~330 MB chỉ tải một lần cho mọi phòng; công tắc đồ hoạ HD ở phòng chờ.
+- Mở sảnh là tự tải sẵn gói game (~255 MB, thêm 89 MB nếu bật HD), vào trận chỉ còn giải nén; tải dở thì vào trận tải tiếp. Tải một lần dùng cho mọi phòng; công tắc đồ hoạ HD ở phòng chờ.
+- Đổi IP máy chủ thì trình duyệt coi là trang mới và phải tải lại. Người dùng Chrome / Edge / Brave cài extension (nút **Giữ game khi đổi IP** trên sảnh, tải `zstrike-extension.zip`, giải nén, `chrome://extensions` → bật Developer mode → Load unpacked) thì game lưu trong extension, đổi IP hay đổi máy chủ vẫn dùng lại. Bấm biểu tượng extension để xem / xoá gói đã lưu. Muốn gửi kèm sẵn gói game (khỏi tải qua mạng): `python3 scripts/build-extension.py` → `zstrike-extension-full.zip` (~330 MB, chỉ gửi nội bộ); gói trên máy chủ đổi bản thì extension tự tải bản mới.
 
 **Trong game**
 - HUD kiểu CS2: máu, giáp, tiền, súng / đạn; đồng hồ hiệp giữa hai đội; thanh đếm người còn sống mỗi đội.
@@ -64,7 +65,7 @@ docker login ghcr.io
 ./start.sh
 ```
 
-Script tự tìm IP LAN, tải image (lần đầu, vài GB), bật sảnh ở `http://<IP>:27100`. Gửi link này cho mọi người. Tắt hết:
+Script tự tìm IP LAN, tải image (lần đầu, vài GB), lấy gói game từ image ra `lobby/packs/` cho sảnh phát, bật sảnh ở `http://<IP>:27100`. Gửi link này cho mọi người. Tắt hết:
 
 ```bash
 ./stop.sh
@@ -140,7 +141,10 @@ lobby/
   lobby.py                    sảnh: phòng chờ, đội, bot, quyền, bật server từng phòng (chỉ thư viện chuẩn)
   index.html                  trang sảnh
   bridge.html                 cầu nối trang phòng <-> sảnh (kho gói game chung, API)
+  packs/                      gói game lấy từ image (máy chơi, không trong Git)
   maps/                       ảnh map (không trong Git)
+extension/                    extension Chrome giữ gói game khi đổi IP (sảnh phát ở /zstrike-extension.zip)
+  packs.js                    tải gói game vào kho chung (dùng chung với sảnh, sảnh phát ở /packs.js)
 docker-compose.room.yml       1 phòng = 1 container từ image zstrike
 docker-compose.room.dev.yml   chế độ phát triển: file nguồn đè lên image
 Dockerfile                    image zstrike
@@ -154,7 +158,7 @@ web-ghcr-122/src/             mã client web (TypeScript, Vite) + thư viện CS
 web-ghcr-122/{index.html,assets/,ui/}  client đã build
 web-ghcr/*.zip                gói tải về trình duyệt (không trong Git)
 custom/                       model CSO, giọng nữ, tên phe, YaPB (không trong Git)
-scripts/                      build_packs.py, build-client.sh, build-image.sh, get-yapb.sh
+scripts/                      build_packs.py, build-client.sh, build-image.sh, build-extension.py, get-yapb.sh
 rooms/<N>/                    dữ liệu chạy của từng phòng (sảnh tạo)
 ```
 
